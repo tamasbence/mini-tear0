@@ -15,6 +15,7 @@ add_library(daq_core
   src/detector.cpp
   src/helix.cpp
   src/truth_pool.cpp
+  src/simulation.cpp
   src/raw_format.cpp
   src/atomic_file.cpp
 )
@@ -38,6 +39,7 @@ if(DAQ_BUILD_TESTS)
     tests/test_config.cpp
     tests/test_helix.cpp
     tests/test_truth_pool.cpp
+    tests/test_simulation.cpp
     tests/test_raw_format.cpp
     tests/test_atomic_file.cpp
   )
