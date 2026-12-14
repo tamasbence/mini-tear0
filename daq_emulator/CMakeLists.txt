@@ -15,6 +15,8 @@ add_library(daq_core
   src/detector.cpp
   src/helix.cpp
   src/truth_pool.cpp
+  src/raw_format.cpp
+  src/atomic_file.cpp
 )
 target_include_directories(daq_core PUBLIC src)
 target_compile_options(daq_core PRIVATE -Wall -Wextra -Wpedantic)
@@ -36,6 +38,8 @@ if(DAQ_BUILD_TESTS)
     tests/test_config.cpp
     tests/test_helix.cpp
     tests/test_truth_pool.cpp
+    tests/test_raw_format.cpp
+    tests/test_atomic_file.cpp
   )
   target_link_libraries(daq_tests PRIVATE daq_core GTest::gtest_main)
   target_compile_definitions(daq_tests PRIVATE
