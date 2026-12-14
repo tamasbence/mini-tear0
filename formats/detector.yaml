@@ -1,0 +1,36 @@
+# Toy detector model shared by the C++ simulation and the Python reconstruction.
+#
+# Deliberately a flat YAML subset: one `key: value` per line, values are numbers or
+# inline lists `[a, b, c]`, `#` starts a comment. The C++ side parses this subset
+# without a YAML library; Python reads it with PyYAML.
+#
+# The detector config hash written into every raw block is FNV-1a 64 over the exact
+# bytes of this file, so any edit (even whitespace) changes the hash.
+# Units: metres, Tesla, GeV, radians.
+
+b_field_t: 2.0
+
+# Tracker: cylindrical barrel layers through which every lepton's helix is intersected.
+tracker_radii_m: [0.05, 0.09, 0.14, 0.20, 0.28, 0.37, 0.48, 0.61, 0.79, 1.00]
+tracker_eta_max: 2.5
+tracker_sigma_rphi_m: 15.0e-6
+tracker_sigma_z_m: 100.0e-6
+
+# Calorimeter: eta-phi grid of cells on a cylinder (cell size 0.05 x 2*pi/128).
+calo_radius_m: 1.5
+calo_eta_max: 2.5
+calo_n_eta: 100
+calo_n_phi: 128
+calo_lateral_sigma: 0.02
+calo_stochastic: 0.10
+calo_constant: 0.01
+calo_mip_gev: 0.5
+
+# Muon system: one smeared hit per station for muons.
+muon_station_radii_m: [5.0, 7.5, 10.0]
+muon_sigma_m: 0.001
+
+# Noise per event; the main knob for event size (~20 kB/event at these values).
+noise_tracker_hits: 700
+noise_calo_cells: 1000
+noise_calo_mean_gev: 0.05
