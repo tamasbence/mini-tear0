@@ -53,3 +53,12 @@ def test_direction_bias_and_resolution(closure):
     assert abs(d_eta.mean()) < 1e-4 and d_eta.std() < 5e-4
     assert abs(d_phi.mean()) < 1e-4 and d_phi.std() < 2e-4
 
+
+def test_z_peak_from_reconstructed_leptons(closure):
+    from services.common.features import best_z_candidates, z_peak
+    _, pairs = closure
+    reco = np.array([r for _, r in pairs], dtype=pairs[0][1].dtype)
+    masses, _ = best_z_candidates(reco, int(reco["event"].max()) + 1)
+    mass, width = z_peak(masses)
+    assert mass == pytest.approx(91.19, abs=0.6)
+    assert 1.0 < width < 3.5
