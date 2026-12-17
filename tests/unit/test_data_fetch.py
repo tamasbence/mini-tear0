@@ -44,6 +44,24 @@ def test_records_are_capped_at_four_leptons_sorted_by_pt():
     assert list(records["run_number"]) == [1, 1, 2]
 
 
+def test_overlapping_softer_lepton_is_removed():
+    arrays = open_data_like(
+        lep_pt=[[40.0, 30.0, 10.0]], lep_eta=[[0.5, -1.0, 0.55]], lep_phi=[[3.1, 0.0, -3.13]],
+        lep_e=[[45.0, 46.0, 11.0]], lep_type=[[13, 13, 11]], lep_charge=[[1, -1, 1]],
+        eventNumber=[1], runNumber=[1], met=[1.0])
+    # the 10 GeV "electron" sits on top of the 40 GeV muon (delta R ~ 0.06 across the phi wrap)
+    records = to_records(arrays)
+    assert records["n_lep"][0] == 2
+    assert list(records["leptons"]["type"][0][:2]) == [13, 13]
+
+
+def test_overlap_removal_needs_both_close_in_eta_and_phi():
+    from data_fetch.convert import overlaps_harder_lepton
+    leptons = ak.Array([[{"pt": 50.0, "eta": 0.0, "phi": 0.0}, {"pt": 20.0, "eta": 0.0, "phi": 0.5},
+                         {"pt": 10.0, "eta": 0.1, "phi": 0.05}, {"pt": 5.0, "eta": 0.0, "phi": 0.55}], []])
+    assert overlaps_harder_lepton(leptons).tolist() == [[False, False, True, True], []]
+
+
 def test_mev_inputs_are_converted_to_gev():
     arrays = open_data_like()
     mev = open_data_like(lep_pt=arrays["lep_pt"] * 1000, lep_e=arrays["lep_e"] * 1000, met=arrays["met"] * 1000)

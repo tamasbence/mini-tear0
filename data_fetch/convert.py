@@ -12,6 +12,7 @@ OPTIONAL_BRANCHES = ("runNumber", "eventNumber", "met")
 LEPTON_FIELDS = ("pt", "eta", "phi", "e", "type", "charge")
 ETA_MAX = 2.5
 MIN_LEPTONS = 2
+OVERLAP_DR = 0.2  # the education release has no overlap removal: one object can be both e and mu
 MEV_THRESHOLD = 1000.0  # a median lepton pT above this means the file is in MeV
 
 
@@ -38,9 +39,23 @@ def select_leptons(arrays: ak.Array, scale: float = 1.0) -> tuple[np.ndarray, ak
     good = (np.abs(leptons["eta"]) < ETA_MAX) & ((leptons["type"] == ELECTRON) | (leptons["type"] == MUON))
     leptons = leptons[good]
     leptons = leptons[ak.argsort(leptons["pt"], ascending=False)]
-    leptons = leptons[:, :MAX_LEPTONS]
+    leptons = leptons[~overlaps_harder_lepton(leptons)][:, :MAX_LEPTONS]
     keep = ak.to_numpy(ak.num(leptons) >= MIN_LEPTONS)
     return keep, leptons[keep]
+
+
+def overlaps_harder_lepton(leptons: ak.Array, max_dr: float = OVERLAP_DR) -> ak.Array:
+    """Per lepton (sorted by decreasing pT): True if a harder lepton lies within delta R < max_dr."""
+    first, second = ak.unzip(ak.argcombinations(leptons, 2))  # first is the harder one
+    d_eta = leptons["eta"][first] - leptons["eta"][second]
+    d_phi = (leptons["phi"][first] - leptons["phi"][second] + np.pi) % (2 * np.pi) - np.pi
+    close_partner = second[np.hypot(d_eta, d_phi) < max_dr]
+    index = ak.local_index(leptons)
+    n_max = int(ak.max(ak.num(leptons))) if len(leptons) else 0
+    overlapped = index < 0  # all False, same jagged structure
+    for k in range(n_max):
+        overlapped = overlapped | ((index == k) & ak.any(close_partner == k, axis=1))
+    return overlapped
 
 
 def to_records(arrays: ak.Array) -> np.ndarray:
