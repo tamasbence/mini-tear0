@@ -1,0 +1,17 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  cpp:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test the emulator
+        run: |
+          cmake -S daq_emulator -B build/daq_emulator -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/daq_emulator -j
+          ctest --test-dir build/daq_emulator --output-on-failure

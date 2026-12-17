@@ -19,10 +19,16 @@ add_library(daq_core
   src/faults.cpp
   src/raw_format.cpp
   src/atomic_file.cpp
+  src/options.cpp
+  src/emulator.cpp
 )
 target_include_directories(daq_core PUBLIC src)
 target_compile_options(daq_core PRIVATE -Wall -Wextra -Wpedantic)
 target_compile_definitions(daq_core PUBLIC DAQ_EMULATOR_VERSION="${PROJECT_VERSION}")
+
+add_executable(daq-emulator src/main.cpp)
+target_link_libraries(daq-emulator PRIVATE daq_core)
+install(TARGETS daq-emulator RUNTIME DESTINATION bin)
 
 if(DAQ_BUILD_TESTS)
   include(FetchContent)
@@ -44,6 +50,9 @@ if(DAQ_BUILD_TESTS)
     tests/test_faults.cpp
     tests/test_raw_format.cpp
     tests/test_atomic_file.cpp
+    tests/test_pacer.cpp
+    tests/test_options.cpp
+    tests/test_emulator.cpp
   )
   target_link_libraries(daq_tests PRIVATE daq_core GTest::gtest_main)
   target_compile_definitions(daq_tests PRIVATE
