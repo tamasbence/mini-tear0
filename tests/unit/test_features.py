@@ -72,6 +72,7 @@ def test_block_features_are_normalised_per_event():
     assert feats["noise_tracker_hits_per_event"] == 700
     assert feats["calo_cells_per_event"] == 1000
     assert feats["hits_per_track"] == 10
+    assert feats["mu_mean_q_over_pt"] == pytest.approx(0.0)
 
 
 def test_pt_histogram_folds_overflow_into_the_edges():
@@ -88,7 +89,7 @@ def test_too_few_z_candidates_give_none_and_valid_json():
 
 def test_empty_block_features():
     feats = F.block_features(reco_result([], n_events=0))
-    assert feats["electrons_per_event"] == 0.0
+    assert feats["electrons_per_event"] == 0.0 and feats["mu_mean_q_over_pt"] is None
 
 
 def test_feature_vector_layout_matches_names_and_groups():

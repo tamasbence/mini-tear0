@@ -65,3 +65,12 @@ def test_noise_burst_adds_hits_and_cells(healthy, tmp_path, pool_path, detector)
     assert features["calo_cells_per_event"] > 1.3 * healthy[1]["calo_cells_per_event"]
     assert len(reco.leptons) == pytest.approx(len(healthy[0].leptons), rel=0.01)  # labels make reco immune
 
+
+def test_misalignment_biases_track_curvature(healthy, tmp_path, pool_path, detector):
+    # A layer rotated in r-phi shifts q/pT by a constant: mu+ and mu- move in opposite
+    # directions, so the charge-averaged curvature leaves zero.
+    _, features, p = faulty(tmp_path, pool_path, detector, "misalignment")
+    bias = features["mu_mean_q_over_pt"] - healthy[1]["mu_mean_q_over_pt"]
+    assert abs(bias) > 3e-4
+    assert np.sign(bias) == np.sign(p["shift_m"])
+    assert abs(healthy[1]["mu_mean_q_over_pt"]) < 3e-4

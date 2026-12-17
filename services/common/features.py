@@ -34,7 +34,7 @@ HISTOGRAMS: dict[str, int] = {
 SCALARS: tuple[str, ...] = (
     "electrons_per_event", "muons_per_event",
     "zee_mass", "zee_width", "zmm_mass", "zmm_width",
-    "hits_per_track", "noise_tracker_hits_per_event",
+    "mu_mean_q_over_pt", "hits_per_track", "noise_tracker_hits_per_event",
     "calo_cells_per_event", "calo_noise_mean_gev",
 )
 
@@ -100,6 +100,8 @@ def block_features(reco: RecoResult) -> dict:
         "muons_per_event": len(muons) / n_events,
         "zee_mass": zee[0], "zee_width": zee[1],
         "zmm_mass": zmm[0], "zmm_width": zmm[1],
+        # Sagitta-bias monitor: ~0 for a charge-symmetric sample, shifts with misalignment.
+        "mu_mean_q_over_pt": float(np.mean(muons["charge"] / muons["pt"])) if len(muons) else None,
         "hits_per_track": float(lep["n_hits"].mean()) if len(lep) else 0.0,
         "noise_tracker_hits_per_event": reco.noise_tracker_hits / n_events,
         "calo_cells_per_event": reco.calo_cells / n_events,
