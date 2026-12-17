@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from services.common.detector import REPO_ROOT, Detector
+from services.common.features import feature_names, features_from_vector
 from services.common.formats.raw import (
     CALO_DTYPE,
     MUON_DTYPE,
@@ -80,3 +81,19 @@ def run_emulator(pool: Path, outdir: Path, **options) -> subprocess.CompletedPro
 def read_jsonl(path: Path) -> list[dict]:
     return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
 
+
+def synthetic_features(n: int, seed: int = 0, shift: dict[str, float] | None = None) -> list[dict]:
+    """Feature dicts of fake 'good' blocks: a fixed base vector plus small noise.
+
+    `shift` adds a constant to every bin of the named feature groups/scalars (a fake fault).
+    """
+    rng = np.random.default_rng(seed)
+    base = np.random.default_rng(12345).uniform(0.5, 2.0, len(feature_names()))
+    out = []
+    for _ in range(n):
+        vec = base * (1 + 0.05 * rng.standard_normal(len(base)))
+        feats = features_from_vector(vec)
+        for name, delta in (shift or {}).items():
+            feats[name] = [v + delta for v in feats[name]] if isinstance(feats[name], list) else feats[name] + delta
+        out.append(feats)
+    return out
