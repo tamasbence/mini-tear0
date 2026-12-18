@@ -26,7 +26,7 @@ NETWORK  := tier0
 export T0_DISK_HOST
 
 .PHONY: help venv data data-synthetic emulator network rucio datasets test test-cpp lint test-python \
-        lint-manifests clean
+        lint-manifests e2e clean
 
 help:  ## Show the targets
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
@@ -78,6 +78,9 @@ test-python: venv $(EMULATOR)
 
 lint-manifests: venv
 	$(PY) -m pytest tests/unit/test_deployment_config.py -q
+
+e2e: venv $(EMULATOR)  ## End-to-end test (in-process services + real emulator + Postgres)
+	$(PY) -m pytest tests/e2e -q -s
 
 clean:  ## Tear down Rucio, generated data
 	-T0_NETWORK=tier0 docker compose -f rucio/docker-compose.yml down -v

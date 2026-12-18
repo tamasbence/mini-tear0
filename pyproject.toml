@@ -39,6 +39,7 @@ markers = [
   "postgres: needs a Postgres server (docker container or T0_TEST_DATABASE_URL)",
   "emulator: needs the built C++ emulator (make emulator)",
   "rucio: needs a running minimal Rucio (make rucio)",
+  "e2e: end-to-end tests",
 ]
 filterwarnings = ["ignore::DeprecationWarning:sklearn.*"]
 

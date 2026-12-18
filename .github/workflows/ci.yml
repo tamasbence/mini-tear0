@@ -32,10 +32,12 @@ jobs:
         with: {python-version: "3.12", cache: pip}
       - run: pip install -e ".[data,plots,rucio,test]"
       - run: ruff check services data_fetch tests
-      - name: Build the emulator (needed by the closure and fault tests)
+      - name: Build the emulator (needed by the closure, fault and e2e tests)
         run: |
           cmake -S daq_emulator -B build/daq_emulator -DCMAKE_BUILD_TYPE=Release -DDAQ_BUILD_TESTS=OFF
           cmake --build build/daq_emulator -j
       - name: Unit + integration tests
         run: pytest tests/unit tests/integration -q
+      - name: End-to-end (local mode, in-process services)
+        run: pytest tests/e2e -q -s
 
