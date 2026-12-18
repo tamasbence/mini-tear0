@@ -130,15 +130,23 @@ def make_model(kind: str, seed: int = 0):
     raise ValueError(f"unknown model kind {kind!r}; choose from {MODEL_KINDS}")
 
 
-def select_threshold(reference_scores: np.ndarray, target_fpr: float) -> float:
-    """Threshold for at most `target_fpr` of held-out good blocks above it."""
+def select_threshold(reference_scores: np.ndarray, target_fpr: float, margin: float = 0.0) -> float:
+    """Threshold for at most `target_fpr` of held-out good blocks above it, plus a safety margin.
+
+    The quantile q of a few dozen held-out blocks is itself noisy; `margin` moves the threshold
+    up by `margin * (q - median)`, in units of the good blocks' own spread, so that whole good
+    runs (tens of blocks each) are not sent to manual review by chance.
+    """
     if not 0 <= target_fpr < 1:
         raise ValueError("target_fpr must be in [0, 1)")
+    if margin < 0:
+        raise ValueError("margin must be >= 0")
     scores = np.sort(np.asarray(reference_scores, dtype=float))
     if len(scores) == 0:
         raise ValueError("no reference scores")
     allowed = int(np.floor(target_fpr * len(scores)))  # blocks allowed above the threshold
-    return float(scores[len(scores) - 1 - allowed])
+    quantile = float(scores[len(scores) - 1 - allowed])
+    return quantile + margin * (quantile - float(np.median(scores)))
 
 
 @dataclass

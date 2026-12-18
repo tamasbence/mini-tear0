@@ -67,6 +67,14 @@ def test_select_threshold_hits_the_target_fpr():
         select_threshold(np.array([]), 0.1)
 
 
+def test_threshold_margin_is_measured_in_the_spread_of_good_scores():
+    scores = np.arange(101.0)  # median 50, max 100
+    assert select_threshold(scores, 0.0, margin=0.5) == pytest.approx(125.0)
+    assert select_threshold(scores * 2, 0.0, margin=0.5) == pytest.approx(250.0)
+    with pytest.raises(ValueError):
+        select_threshold(scores, 0.0, margin=-1)
+
+
 def trained(data, threshold=1.0):
     good, _, _ = data
     return TrainedModel("chi2", make_model("chi2").fit(good), threshold, feature_names(), {"x": 1})
