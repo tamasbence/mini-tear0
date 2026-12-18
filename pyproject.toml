@@ -16,6 +16,7 @@ dependencies = [
 
 [project.optional-dependencies]
 data = ["uproot>=5", "awkward>=2", "pyarrow>=15", "pandas>=2", "requests>=2.31", "atlasopenmagic", "aiohttp"]
+plots = ["matplotlib>=3.8"]
 test = ["pytest>=8", "ruff>=0.6"]
 
 [tool.setuptools.packages.find]
