@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Runs</h1>
+{% if not runs %}<p class="muted">No runs yet: start the emulator.</p>{% endif %}
+<table>
+  <thead><tr>
+    <th>run</th><th>status</th><th>received</th><th>processed</th><th>flagged</th><th>failed</th>
+    <th>in Rucio</th><th>dataset</th><th>signed off</th>
+  </tr></thead>
+  <tbody>
+  {% for r in runs %}
+    <tr class="{{ 'overdue' if r.overdue }}">
+      <td><a href="/runs/{{ r.run }}">{{ r.run }}</a></td>
+      <td><span class="status {{ r.status }}">{{ r.status | replace('_', ' ') }}</span>
+          {% if r.overdue %}<span class="badge">overdue</span>{% endif %}</td>
+      <td>{{ r.received }} / {{ r.expected_lbs }}</td>
+      <td>{{ r.processed }}</td>
+      <td>{{ r.flagged or '' }}</td>
+      <td>{{ r.failed or '' }}</td>
+      <td>{{ r.registered }} / {{ r.expected_lbs }}</td>
+      <td>{{ 'closed' if r.dataset_closed else 'open' }}</td>
+      <td>{{ r.signed_off_at.strftime('%Y-%m-%d %H:%M:%S') if r.signed_off_at else '' }}
+          {{ r.signoff_mode or '' }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

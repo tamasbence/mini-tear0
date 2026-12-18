@@ -14,6 +14,7 @@ dependencies = [
   "fastapi>=0.110",
   "uvicorn>=0.29",
   "python-multipart>=0.0.9",
+  "jinja2>=3.1",
   "sqlalchemy>=2.0",
   "psycopg[binary]>=3.1",
   "pydantic>=2.6",
@@ -28,6 +29,9 @@ test = ["pytest>=8", "httpx>=0.27", "ruff>=0.6"]
 
 [tool.setuptools.packages.find]
 include = ["services*", "data_fetch*"]
+
+[tool.setuptools.package-data]
+"services.dashboard" = ["templates/*.html", "static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

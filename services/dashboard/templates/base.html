@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{% block title %}Tier-0 DQ{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/refresh.js" defer></script>
+</head>
+<body>
+  <header>
+    <a href="/" class="brand">mini Tier-0 · data quality</a>
+    <nav><a href="/">Runs</a> <a href="/ops">Operations</a></nav>
+    <span class="note">demo: no authentication</span>
+  </header>
+  <main>{% block content %}{% endblock %}</main>
+</body>
+</html>

@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Run {{ run.run }}{% endblock %}
+{% block content %}
+<h1>Run {{ run.run }} <span class="status {{ run.status }}">{{ run.status | replace('_', ' ') }}</span></h1>
+
+<section class="cards">
+  <div class="card">
+    <h3>Blocks</h3>
+    <p>{{ run.received }} / {{ run.expected_lbs }} received, {{ run.processed }} processed,
+       <b>{{ run.flagged }}</b> flagged, {{ run.failed }} failed</p>
+    {% if threshold is not none %}<p class="muted">model threshold {{ '%.4g' % threshold }}</p>{% endif %}
+  </div>
+  <div class="card">
+    <h3>Rucio dataset</h3>
+    {% if not dataset.available %}
+      <p class="bad">Rucio unavailable: {{ dataset.error }}</p>
+    {% elif not dataset.exists %}
+      <p class="muted">not created yet</p>
+    {% else %}
+      <p><code>{{ dataset.did }}</code> — <b>{{ 'open' if dataset.is_open else 'closed' }}</b></p>
+      <p>replicas registered: {{ dataset.n_files }} / {{ run.expected_lbs }}</p>
+      {% for rule in dataset.rules %}
+        <p>rule <code>{{ rule.rule_id[:8] }}</code> on {{ rule.rse_expression }}: <b>{{ rule.state }}</b>
+           {% if rule.expires_at %}<span class="muted">expires {{ rule.expires_at }}</span>{% endif %}</p>
+      {% endfor %}
+      {% if dataset.metadata %}
+        <p>{% for k, v in dataset.metadata.items() %}<code>{{ k }}={{ v }}</code> {% endfor %}</p>
+      {% endif %}
+    {% endif %}
+  </div>
+  {% if can_decide %}
+  <div class="card decide">
+    <h3>Manual sign-off</h3>
+    <form method="post" action="/runs/{{ run.run }}/decision">
+      <input name="user" placeholder="your name" required>
+      <input name="comment" placeholder="comment">
+      <button name="action" value="approve" class="approve">Approve</button>
+      <button name="action" value="reject" class="reject">Reject</button>
+    </form>
+    <p class="muted">Rejecting only labels the data; raw files are never deleted.</p>
+  </div>
+  {% endif %}
+</section>
+
+{% if decisions %}
+<h2>Decisions</h2>
+<ul>{% for x in decisions %}
+  <li>{{ x.at.strftime('%Y-%m-%d %H:%M:%S') }} — <b>{{ x.action }}</b> by {{ x.user }}{% if x.comment %}: {{ x.comment }}{% endif %}</li>
+{% endfor %}</ul>
+{% endif %}
+
+<h2>Lumi blocks</h2>
+<table>
+  <thead><tr><th>lb</th><th>status</th><th>score</th><th>flag</th><th>Rucio</th><th>size MB</th>
+             <th>reco s</th><th>latency s</th><th>model</th></tr></thead>
+  <tbody>
+  {% for b in blocks %}
+    <tr class="{{ 'flagged' if b.flagged }}">
+      <td><a href="/runs/{{ b.run }}/blocks/{{ b.lb }}">{{ b.lb }}</a></td>
+      <td>{{ b.status }}</td>
+      <td>{{ '%.4g' % b.score if b.score is not none else '' }}</td>
+      <td>{{ '⚑' if b.flagged }}</td>
+      <td>{{ b.rucio_status }}</td>
+      <td>{{ '%.1f' % (b.size_bytes / 1e6) }}</td>
+      <td>{{ '%.2f' % b.reco_seconds if b.reco_seconds is not none else '' }}</td>
+      <td>{{ '%.1f' % b.latency_s if b.latency_s is not none else '' }}</td>
+      <td>{{ 'v%d' % b.model_version if b.model_version else '' }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

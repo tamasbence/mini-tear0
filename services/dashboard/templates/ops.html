@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Operations{% endblock %}
+{% block content %}
+<h1>Operations</h1>
+<section class="cards">
+  <div class="card"><h3>Backlog</h3><p class="big">{{ metrics.backlog }}</p>
+    <p class="muted">{{ metrics.queued }} queued, {{ metrics.in_progress }} in progress</p></div>
+  <div class="card"><h3>Ingest</h3><p class="big">{{ '%.2f' % metrics.ingest_mb_per_s }} MB/s</p>
+    <p class="muted">{{ '%.2f' % metrics.ingest_blocks_per_s }} blocks/s (last minute)</p></div>
+  <div class="card"><h3>Processing</h3><p class="big">{{ '%.2f' % metrics.processed_blocks_per_s }}</p>
+    <p class="muted">blocks/s (last minute)</p></div>
+  <div class="card"><h3>Rucio</h3><p class="big">{{ metrics.rucio_pending }}</p>
+    <p class="muted">blocks waiting for registration</p></div>
+</section>
+<div class="charts">{% for c in charts %}{{ c | safe }}{% endfor %}</div>
+{% endblock %}

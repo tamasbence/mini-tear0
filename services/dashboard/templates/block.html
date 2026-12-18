@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Run {{ block.run }} LB {{ block.lb }}{% endblock %}
+{% block content %}
+<h1><a href="/runs/{{ block.run }}">Run {{ block.run }}</a> · lumi block {{ block.lb }}
+  {% if block.flagged %}<span class="status pending_manual">flagged</span>{% endif %}</h1>
+<p>status {{ block.status }} ·
+   score {{ '%.4g' % block.score if block.score is not none else '–' }}
+   {% if threshold is not none %}(threshold {{ '%.4g' % threshold }}){% endif %} ·
+   Rucio {{ block.rucio_status }} · <code>{{ block.path }}</code></p>
+{% if block.error %}<p class="bad">{{ block.error }}</p>{% endif %}
+
+{% if charts %}
+<p class="muted">Bars / maps: this block. Black line and ratio maps: mean of the reference (good) blocks.</p>
+<div class="charts">{% for c in charts %}{{ c | safe }}{% endfor %}</div>
+
+<h2>Scalar features</h2>
+<table>
+  <thead><tr><th>feature</th><th>block</th><th>reference</th></tr></thead>
+  <tbody>{% for name, value, ref in scalars %}
+    <tr><td>{{ name }}</td>
+        <td>{{ '%.4g' % value if value is not none else '–' }}</td>
+        <td>{{ '%.4g' % ref if ref is not none else '–' }}</td></tr>
+  {% endfor %}</tbody>
+</table>
+{% else %}
+<p class="muted">Not processed yet.</p>
+{% endif %}
+{% endblock %}
