@@ -14,14 +14,19 @@ TRAINING     := $(T0_DISK_HOST)/training
 POOL         ?= data/pool/events.bin
 MAX_MB       ?= 300
 
+RULE_LIFETIME ?= 1800
+
 REF_RUNS      ?= 10
 EVAL_RUNS     ?= 10
 EVENTS_PER_LB ?= 2000
 LBS_PER_RUN   ?= 20
 
+NETWORK  := tier0
+
 export T0_DISK_HOST
 
-.PHONY: help venv data data-synthetic emulator datasets test test-cpp lint test-python clean
+.PHONY: help venv data data-synthetic emulator network rucio datasets test test-cpp lint test-python \
+        lint-manifests clean
 
 help:  ## Show the targets
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
@@ -44,6 +49,14 @@ emulator: venv  ## Build the C++ emulator and run its unit tests
 	PATH=$(CURDIR)/$(VENV)/bin:$$PATH cmake --build $(BUILD)
 	$(BUILD)/daq_tests --gtest_brief=1
 
+network:
+	@docker network inspect $(NETWORK) >/dev/null 2>&1 || docker network create $(NETWORK) >/dev/null
+	@mkdir -p $(T0_DISK_HOST) $(TRAINING)
+
+rucio: network  ## Start minimal Rucio (docker compose) and run the idempotent bootstrap
+	T0_NETWORK=$(NETWORK) docker compose -f rucio/docker-compose.yml up -d --wait rucio-server judge-evaluator judge-cleaner reaper
+	T0_NETWORK=$(NETWORK) docker compose -f rucio/docker-compose.yml run --rm rucio-client bash /bootstrap.sh
+
 datasets: venv $(EMULATOR) $(POOL)
 	$(PY) -m services.trainer.dataset --emulator $(EMULATOR) --pool $(POOL) --out $(TRAINING)/reference.jsonl \
 		--runs $(REF_RUNS) --first-run 900001 --seed 11 --events-per-lb $(EVENTS_PER_LB) --lbs-per-run $(LBS_PER_RUN)
@@ -53,7 +66,7 @@ datasets: venv $(EMULATOR) $(POOL)
 $(EMULATOR):
 	$(MAKE) emulator
 
-test: test-cpp lint test-python  ## All unit tests (C++, Python, lint)
+test: test-cpp lint test-python lint-manifests  ## All unit tests (C++, Python, lint, manifest checks)
 
 lint: venv  ## Python lint (ruff)
 	$(VENV)/bin/ruff check services data_fetch tests
@@ -63,5 +76,9 @@ test-cpp: emulator
 test-python: venv $(EMULATOR)
 	$(PY) -m pytest tests/unit tests/integration -q
 
-clean:  ## Tear down generated data
+lint-manifests: venv
+	$(PY) -m pytest tests/unit/test_deployment_config.py -q
+
+clean:  ## Tear down Rucio, generated data
+	-T0_NETWORK=tier0 docker compose -f rucio/docker-compose.yml down -v
 	rm -rf build data/t0disk

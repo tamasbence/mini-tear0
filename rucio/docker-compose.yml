@@ -1,0 +1,99 @@
+# Minimal Rucio: server + its own Postgres + judge-evaluator, judge-cleaner, reaper.
+# No FTS / conveyor. Joins the external network ${T0_NETWORK} ("kind" for the kind demo,
+# "tier0" for local mode) so services reach the server as http://rucio-server.
+#
+# Dev-only credentials below are documented defaults for the demo, never for real use.
+name: tier0-rucio
+
+x-rucio-env: &rucio-env
+  RUCIO_CFG_DATABASE_DEFAULT: postgresql+psycopg://rucio:rucio@rucio-db/rucio
+  RUCIO_CFG_DATABASE_SCHEMA: rucio
+  RUCIO_CFG_COMMON_LOGLEVEL: INFO
+  RUCIO_CFG_METADATA_PLUGINS: rucio.core.did_meta_plugins.json_meta.JSONDidMeta
+  RUCIO_CFG_BOOTSTRAP_USERPASS_IDENTITY: root
+  RUCIO_CFG_BOOTSTRAP_USERPASS_PWD: rucio-root-dev
+
+services:
+  rucio-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: rucio
+      POSTGRES_PASSWORD: rucio
+      POSTGRES_DB: rucio
+    volumes:
+      - rucio-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rucio"]
+      interval: 3s
+      retries: 30
+    mem_limit: 256m
+
+  rucio-init:  # creates the schema and the root account once
+    image: rucio/rucio-init:release-42.1.0
+    environment: *rucio-env
+    depends_on:
+      rucio-db: {condition: service_healthy}
+    restart: "no"
+
+  rucio-server:
+    image: rucio/rucio-server:release-42.1.0
+    container_name: rucio-server
+    environment:
+      <<: *rucio-env
+      RUCIO_ENABLE_SSL: "False"
+      RUCIO_SOURCE_DIR: ""
+    depends_on:
+      rucio-init: {condition: service_completed_successfully}
+    ports:
+      - "127.0.0.1:${RUCIO_PORT:-8090}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost/ping"]
+      interval: 5s
+      retries: 30
+    mem_limit: 768m
+    networks: [default, tier0]
+
+  judge-evaluator:
+    image: rucio/rucio-daemons:release-42.1.0
+    environment: {<<: *rucio-env, RUCIO_DAEMON: judge-evaluator}
+    depends_on:
+      rucio-server: {condition: service_healthy}
+    mem_limit: 256m
+
+  judge-cleaner:  # removes rules whose disk-buffer lifetime has expired
+    image: rucio/rucio-daemons:release-42.1.0
+    environment: {<<: *rucio-env, RUCIO_DAEMON: judge-cleaner}
+    depends_on:
+      rucio-server: {condition: service_healthy}
+    mem_limit: 256m
+
+  reaper:  # deletes unprotected replicas from T0_DISK: bounds disk use
+    image: rucio/rucio-daemons:release-42.1.0
+    environment: {<<: *rucio-env, RUCIO_DAEMON: reaper, RUCIO_DAEMON_ARGS: "--greedy --rses T0_DISK --sleep-time 60"}
+    volumes:
+      - ${T0_DISK_HOST:-/srv/t0disk}:/srv/t0disk
+    depends_on:
+      rucio-server: {condition: service_healthy}
+    mem_limit: 256m
+
+  rucio-client:  # used by bootstrap.sh; `docker compose run --rm rucio-client rucio whoami`
+    image: rucio/rucio-clients:release-42.1.0
+    profiles: [tools]
+    environment:
+      RUCIO_CFG_CLIENT_RUCIO_HOST: http://rucio-server
+      RUCIO_CFG_CLIENT_AUTH_HOST: http://rucio-server
+      RUCIO_CFG_CLIENT_AUTH_TYPE: userpass
+      RUCIO_CFG_CLIENT_ACCOUNT: root
+      RUCIO_CFG_CLIENT_USERNAME: root
+      RUCIO_CFG_CLIENT_PASSWORD: rucio-root-dev
+    volumes:
+      - ./bootstrap.sh:/bootstrap.sh:ro
+    networks: [default, tier0]
+
+volumes:
+  rucio-db:
+
+networks:
+  tier0:
+    name: ${T0_NETWORK:-tier0}
+    external: true
