@@ -18,6 +18,14 @@ jobs:
 
   python:
     runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: {POSTGRES_USER: tier0, POSTGRES_PASSWORD: tier0, POSTGRES_DB: tier0}
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U tier0" --health-interval 2s --health-retries 30
+    env:
+      T0_TEST_DATABASE_URL: postgresql+psycopg://tier0:tier0@localhost:5432/tier0
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -28,6 +36,6 @@ jobs:
         run: |
           cmake -S daq_emulator -B build/daq_emulator -DCMAKE_BUILD_TYPE=Release -DDAQ_BUILD_TESTS=OFF
           cmake --build build/daq_emulator -j
-      - name: Unit tests
-        run: pytest tests/unit -q
+      - name: Unit + integration tests
+        run: pytest tests/unit tests/integration -q
 

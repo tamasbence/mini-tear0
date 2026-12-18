@@ -61,7 +61,7 @@ lint: venv  ## Python lint (ruff)
 test-cpp: emulator
 
 test-python: venv $(EMULATOR)
-	$(PY) -m pytest tests/unit -q
+	$(PY) -m pytest tests/unit tests/integration -q
 
 clean:  ## Tear down generated data
 	rm -rf build data/t0disk
