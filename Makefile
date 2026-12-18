@@ -30,7 +30,7 @@ venv: $(VENV)/.installed  ## Python 3.12 virtualenv with all extras (+ cmake)
 $(VENV)/.installed: pyproject.toml
 	$(PYTHON) -m venv $(VENV)
 	$(PY) -m pip install -q --upgrade pip
-	$(PY) -m pip install -q -e ".[data,plots,test]" cmake ninja
+	$(PY) -m pip install -q -e ".[data,plots,rucio,test]" cmake ninja
 	touch $@
 
 data: venv  ## Fetch + convert ATLAS Open Data into data/pool/ (offline, once)

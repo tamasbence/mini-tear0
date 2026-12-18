@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12", cache: pip}
-      - run: pip install -e ".[data,plots,test]"
+      - run: pip install -e ".[data,plots,rucio,test]"
       - run: ruff check services data_fetch tests
       - name: Build the emulator (needed by the closure and fault tests)
         run: |

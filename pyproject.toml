@@ -18,6 +18,7 @@ dependencies = [
 
 [project.optional-dependencies]
 data = ["uproot>=5", "awkward>=2", "pyarrow>=15", "pandas>=2", "requests>=2.31", "atlasopenmagic", "aiohttp"]
+rucio = ["rucio-clients==42.1.0"]
 plots = ["matplotlib>=3.8"]
 test = ["pytest>=8", "ruff>=0.6"]
 
@@ -29,6 +30,7 @@ testpaths = ["tests"]
 markers = [
   "postgres: needs a Postgres server (docker container or T0_TEST_DATABASE_URL)",
   "emulator: needs the built C++ emulator (make emulator)",
+  "rucio: needs a running minimal Rucio (make rucio)",
 ]
 filterwarnings = ["ignore::DeprecationWarning:sklearn.*"]
 
