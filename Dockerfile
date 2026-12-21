@@ -17,7 +17,8 @@ COPY data_fetch ./data_fetch
 COPY services ./services
 RUN pip install ".[rucio,plots]"
 
-RUN useradd --uid 1000 --create-home tier0
+# /models must exist and belong to the service user: a fresh named volume copies this ownership.
+RUN useradd --uid 1000 --create-home tier0 && mkdir -p /models && chown 1000:1000 /models
 USER 1000
 EXPOSE 8000 8080
 CMD ["uvicorn", "services.ingest_api.app:app", "--host", "0.0.0.0", "--port", "8000"]

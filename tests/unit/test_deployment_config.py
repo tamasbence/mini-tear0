@@ -157,3 +157,15 @@ def test_rendered_emulator_conf_is_accepted_by_the_emulator(emulator, pool_path,
     subprocess.run([str(emulator), "--config", str(tmp_path / "emulator.conf"), "--max-blocks", "1", "--quiet"],
                    check=True, capture_output=True)
     assert (tmp_path / "run000004_lb0001.raw").exists()
+
+
+def test_pods_of_the_service_image_run_as_the_image_user_with_fs_group():
+    for doc in k8s_documents():
+        if any(c["image"] == "mini-tier0:dev" for c in containers(doc)) and doc["metadata"]["name"] != "signoff":
+            ctx = doc["spec"]["template"]["spec"].get("securityContext", {})
+            assert ctx.get("fsGroup") == 1000, doc["metadata"]["name"]
+
+
+def test_image_prepares_a_writable_models_directory():
+    dockerfile = (REPO_ROOT / "Dockerfile").read_text()
+    assert "chown 1000:1000 /models" in dockerfile and "USER 1000" in dockerfile

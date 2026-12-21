@@ -19,6 +19,7 @@ spec:
     metadata:
       labels: {app: dashboard}
     spec:
+      securityContext: {runAsUser: 1000, fsGroup: 1000}
       containers:
         - name: dashboard
           image: mini-tier0:dev

@@ -10,6 +10,7 @@ spec:
   template:
     spec:
       restartPolicy: Never
+      securityContext: {runAsUser: 1000, fsGroup: 1000}  # PVC writable by the image user
       containers:
         - name: trainer
           image: mini-tier0:dev

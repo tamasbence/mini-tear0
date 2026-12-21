@@ -10,6 +10,7 @@ spec:
     metadata:
       labels: {app: dq-worker}
     spec:
+      securityContext: {runAsUser: 1000, fsGroup: 1000}
       containers:
         - name: dq-worker
           image: mini-tier0:dev

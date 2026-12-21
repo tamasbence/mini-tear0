@@ -19,6 +19,7 @@ spec:
     metadata:
       labels: {app: ingest-api}
     spec:
+      securityContext: {runAsUser: 1000, fsGroup: 1000}
       containers:
         - name: ingest-api
           image: mini-tier0:dev
