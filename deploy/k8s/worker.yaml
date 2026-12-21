@@ -1,0 +1,32 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dq-worker
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: dq-worker}
+  template:
+    metadata:
+      labels: {app: dq-worker}
+    spec:
+      containers:
+        - name: dq-worker
+          image: mini-tier0:dev
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "services.dq_worker.worker"]
+          envFrom: [{configMapRef: {name: settings}}, {secretRef: {name: rucio}}]
+          env:
+            - name: WORKER_ID
+              valueFrom: {fieldRef: {fieldPath: metadata.name}}
+          resources:
+            requests: {cpu: 250m, memory: 256Mi}
+            limits: {cpu: "1", memory: 512Mi}
+          volumeMounts:
+            - {name: t0disk, mountPath: /srv/t0disk, readOnly: true}
+            - {name: models, mountPath: /models, readOnly: true}
+            - {name: detector, mountPath: /etc/tier0}
+      volumes:
+        - {name: t0disk, hostPath: {path: /srv/t0disk, type: Directory}}
+        - {name: models, persistentVolumeClaim: {claimName: models}}
+        - {name: detector, configMap: {name: detector}}

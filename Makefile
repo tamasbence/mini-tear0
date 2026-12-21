@@ -25,12 +25,16 @@ EVAL_RUNS     ?= 10
 EVENTS_PER_LB ?= 2000
 LBS_PER_RUN   ?= 20
 
-NETWORK  := tier0
+# kind
+CLUSTER  := tier0
+KUBECTL  := kubectl --context kind-$(CLUSTER) -n tier0
+MODE     ?= local          # local | kind: where `make train` runs the trainer
+NETWORK  = $(if $(filter kind,$(strip $(MODE))),kind,tier0)
 
 export T0_DISK_HOST
 
-.PHONY: help venv data data-synthetic emulator network rucio datasets train local local-emulator test test-cpp \
-        lint test-python lint-manifests e2e e2e-local clean
+.PHONY: help venv data data-synthetic emulator network rucio cluster datasets train local local-emulator test \
+        test-cpp lint test-python lint-manifests e2e e2e-local clean
 
 help:  ## Show the targets
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
@@ -61,15 +65,32 @@ rucio: network  ## Start minimal Rucio (docker compose) and run the idempotent b
 	T0_NETWORK=$(NETWORK) docker compose -f rucio/docker-compose.yml up -d --wait rucio-server judge-evaluator judge-cleaner reaper
 	T0_NETWORK=$(NETWORK) docker compose -f rucio/docker-compose.yml run --rm rucio-client bash /bootstrap.sh
 
+cluster: MODE=kind
+cluster:  ## Create the kind cluster, build + load the image, apply the manifests
+	@mkdir -p $(T0_DISK_HOST) $(TRAINING)
+	kind get clusters | grep -qx $(CLUSTER) || envsubst < deploy/kind-config.yaml | kind create cluster --config -
+	docker build -t $(IMAGE) .
+	kind load docker-image $(IMAGE) --name $(CLUSTER)
+	kubectl kustomize --load-restrictor=LoadRestrictionsNone deploy/k8s | sed 's/RULE_LIFETIME_SECONDS: "7200"/RULE_LIFETIME_SECONDS: "$(RULE_LIFETIME)"/' | kubectl --context kind-$(CLUSTER) apply -f -
+	$(KUBECTL) rollout status deploy --timeout=180s
+
 datasets: venv $(EMULATOR) $(POOL)
 	$(PY) -m services.trainer.dataset --emulator $(EMULATOR) --pool $(POOL) --out $(TRAINING)/reference.jsonl \
 		--runs $(REF_RUNS) --first-run 900001 --seed 11 --events-per-lb $(EVENTS_PER_LB) --lbs-per-run $(LBS_PER_RUN)
 	$(PY) -m services.trainer.dataset --emulator $(EMULATOR) --pool $(POOL) --out $(TRAINING)/evaluation.jsonl \
 		--runs $(EVAL_RUNS) --first-run 800001 --seed 12 --fault-prob 0.5 --events-per-lb $(EVENTS_PER_LB) --lbs-per-run $(LBS_PER_RUN)
 
-train: datasets  ## Reference emulator pass (no faults) + evaluation pass, then the trainer
+train: datasets  ## Reference emulator pass (no faults) + evaluation pass, then the trainer (MODE=local|kind)
+ifeq ($(strip $(MODE)),kind)
+	$(KUBECTL) delete job trainer --ignore-not-found
+	kubectl --context kind-$(CLUSTER) apply -f deploy/k8s/trainer-job.yaml
+	$(KUBECTL) wait --for=condition=complete job/trainer --timeout=600s
+	$(KUBECTL) logs job/trainer | tail -20
+else
 	docker compose --profile train run --rm trainer
+endif
 
+local: MODE=local
 local: network rucio  ## Local mode: compose (services + Rucio) + host-run emulator and uploader
 	RULE_LIFETIME_SECONDS=$(RULE_LIFETIME) docker compose up -d --build --wait
 	$(MAKE) train MODE=local
@@ -106,7 +127,8 @@ e2e-local: venv  ## End-to-end against the running local mode (make local first)
 	E2E_INGEST_URL=http://localhost:8000 E2E_DASHBOARD_URL=http://localhost:8080 \
 		$(PY) -m pytest tests/e2e/test_local_mode.py -q -s
 
-clean:  ## Tear down Rucio, generated data
+clean:  ## Tear down cluster, Rucio, generated data
+	-kind delete cluster --name $(CLUSTER)
 	-docker compose --profile train down -v
 	-T0_NETWORK=tier0 docker compose -f rucio/docker-compose.yml down -v
 	-pkill -f "$(EMULATOR) --pool" ; pkill -f daq-uploader.sh

@@ -1,0 +1,9 @@
+# Versioned models (model_vN.joblib + model_vN.json). Single-node kind: RWO is shared by all pods.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: models
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: {storage: 1Gi}

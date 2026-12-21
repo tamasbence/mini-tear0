@@ -1,0 +1,21 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: signoff
+spec:
+  replicas: 1  # single controller: transitions are idempotent, but one is enough
+  selector:
+    matchLabels: {app: signoff}
+  template:
+    metadata:
+      labels: {app: signoff}
+    spec:
+      containers:
+        - name: signoff
+          image: mini-tier0:dev
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "services.signoff.controller"]
+          envFrom: [{configMapRef: {name: settings}}, {secretRef: {name: rucio}}]
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {cpu: 500m, memory: 192Mi}
