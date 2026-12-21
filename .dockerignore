@@ -1,0 +1,12 @@
+.venv
+.idea
+.git
+build
+data
+tests
+daq_emulator
+provisioning
+deploy
+**/__pycache__
+**/*.pyc
+*.iml

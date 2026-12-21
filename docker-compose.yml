@@ -1,0 +1,84 @@
+# Local mode: the pipeline services + Postgres via docker compose (Rucio comes from
+# rucio/docker-compose.yml on the shared network). The emulator runs on the host and
+# its blocks are posted by provisioning/modules/tier0daq/files/daq-uploader.sh.
+#
+#   make local     # builds, starts Rucio + services, trains, starts the emulator
+name: tier0
+
+x-service: &service
+  image: mini-tier0:dev
+  build: .
+  restart: unless-stopped
+  environment: &env
+    DATABASE_URL: postgresql+psycopg://tier0:tier0@postgres:5432/tier0
+    T0_DISK: /srv/t0disk
+    MODEL_DIR: /models
+    CATALOG_BACKEND: ${CATALOG_BACKEND:-rucio}
+    RUCIO_URL: http://rucio-server
+    RUCIO_ACCOUNT: tier0
+    RUCIO_PASSWORD: ${T0_RUCIO_PASSWORD:-tier0-dev}
+    RULE_LIFETIME_SECONDS: ${RULE_LIFETIME_SECONDS:-7200}
+    PENDING_TIMEOUT_MINUTES: "30"
+  volumes:
+    - ${T0_DISK_HOST:-/srv/t0disk}:/srv/t0disk
+    - models:/models
+  depends_on:
+    postgres: {condition: service_healthy}
+  networks: [default, tier0]
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: tier0
+      POSTGRES_PASSWORD: tier0
+      POSTGRES_DB: tier0
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tier0"]
+      interval: 2s
+      retries: 30
+    mem_limit: 256m
+
+  ingest-api:
+    <<: *service
+    command: ["uvicorn", "services.ingest_api.app:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports: ["127.0.0.1:${INGEST_PORT:-8000}:8000"]
+    mem_limit: 256m
+
+  dq-worker:
+    <<: *service
+    command: ["python", "-m", "services.dq_worker.worker"]
+    deploy:
+      replicas: ${WORKERS:-2}
+      resources: {limits: {cpus: "1.0", memory: 512m}}
+
+  signoff:
+    <<: *service
+    command: ["python", "-m", "services.signoff.controller"]
+    environment: {<<: *env, POLL_SECONDS: "2"}
+    mem_limit: 192m
+
+  dashboard:
+    <<: *service
+    command: ["uvicorn", "services.dashboard.app:app", "--host", "0.0.0.0", "--port", "8080"]
+    ports: ["127.0.0.1:${DASHBOARD_PORT:-8080}:8080"]
+    mem_limit: 256m
+
+  trainer:  # one-shot: `docker compose run --rm trainer`
+    <<: *service
+    restart: "no"
+    profiles: [train]
+    command: ["python", "-m", "services.trainer.train",
+              "--reference", "/srv/t0disk/training/reference.jsonl",
+              "--evaluation", "/srv/t0disk/training/evaluation.jsonl"]
+
+volumes:
+  pgdata:
+  models:
+
+networks:
+  tier0:
+    name: ${T0_NETWORK:-tier0}
+    external: true
