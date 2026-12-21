@@ -41,3 +41,34 @@ jobs:
       - name: End-to-end (local mode, in-process services)
         run: pytest tests/e2e -q -s
 
+  manifests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: OpenVox parser validation
+        run: |
+          curl -fsSL -o /tmp/openvox.deb https://apt.voxpupuli.org/openvox8-release-ubuntu24.04.deb
+          sudo dpkg -i /tmp/openvox.deb && sudo apt-get update -q && sudo apt-get install -y -q openvox-agent
+          /opt/puppetlabs/bin/puppet parser validate $(find provisioning -name '*.pp')
+          for t in provisioning/modules/tier0daq/templates/*.epp; do /opt/puppetlabs/bin/puppet epp validate "$t"; done
+      - name: Kubernetes manifests (kustomize build + schema check)
+        run: |
+          curl -fsSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar xz
+          kubectl kustomize --load-restrictor=LoadRestrictionsNone deploy/k8s > /tmp/all.yaml
+          ./kubeconform -strict -summary /tmp/all.yaml deploy/k8s/trainer-job.yaml deploy/k8s/worker-hpa.yaml
+      - name: Compose files
+        run: |
+          docker compose -f docker-compose.yml config -q
+          docker compose -f rucio/docker-compose.yml config -q
+      - name: Shell scripts
+        run: shellcheck provisioning/modules/tier0daq/files/daq-uploader.sh rucio/bootstrap.sh
+
+  # Optional: the kind deployment end-to-end (heavier; run on demand).
+  kind-smoke:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: helm/kind-action@v1
+        with: {install_only: true}
+      - run: make venv data-synthetic emulator cluster MODE=kind
