@@ -52,7 +52,7 @@ Requirements: Linux (or macOS with Multipass and kind), Docker, Python 3.12, a C
 Multipass, kind and kubectl for the full demo.
 
 ```bash
-make venv emulator          # Python env (+ cmake), build the C++ emulator, run its unit tests
+make venv emulator          # Python env (+ cmake), build the C++ emulator, run its 72 unit tests
 make data                   # ~250 MB Open Data download -> data/pool/ (or: make data-synthetic)
 make test                   # C++ + Python unit and integration tests + manifest checks
 make e2e                    # end-to-end: emulator -> ingest -> worker -> sign-off -> dashboard API
@@ -66,6 +66,7 @@ make cluster                # kind cluster, image, manifests
 make vm                     # Multipass VM, OpenVox (masterless puppet apply)
 make train MODE=kind        # reference pass (no faults) + evaluation pass + trainer Job
 make demo                   # start the emulator in the VM with faults on
+make load MODE=kind         # 1x / 3x / 10x input with 1 and N workers -> results/load/
 make clean
 ```
 
@@ -88,6 +89,7 @@ All targets are deterministic for a fixed `SEED`. The demo knobs are `RATE`, `FA
 | `rucio/` | pinned `release-42.1.0` images, idempotent `bootstrap.sh` (account, scope, POSIX RSE, limits) |
 | `deploy/` | kind config (port mappings, `/srv/t0disk` mount), plain manifests via one kustomization, trainer Job, optional HPA |
 | `provisioning/` | cloud-init (installs the OpenVox agent from apt.voxpupuli.org), module `tier0daq` (packages, user, dirs, build, `emulator.conf` template, systemd units, cleanup timer), uploader |
+| `scripts/` | `load_test.py` (`make load`), `make_results.py` (the figures below) |
 
 ### Reconstruction (in `services/common/reco`, vectorised over a whole lumi block)
 
@@ -96,7 +98,7 @@ gives R → pT = 0.3·B·R, φ₀ from the tangent at the origin and the charge 
 direction. A straight-line fit of z against r gives η. Electrons are tracks whose 3×3 calorimeter
 window around the extrapolated impact point holds at least half the track momentum (E = cluster
 sum). Muons are tracks with hits in at least 2 muon stations (E from pT and η). Reconstruction
-is fast enough in numpy (well under a second per 2000-event block).
+takes about 0.1 s of CPU per 2000-event block, so the optional pybind11 fitter was not needed.
 
 ### Features and models
 
@@ -108,11 +110,117 @@ event and noise level.
 
 - **χ² baseline:** χ²/ndf of every histogram and scalar against the reference mean; score = worst one.
 - **IsolationForest (default):** run on the order statistics of those per-histogram deviations
-  (largest, 2nd, 3rd, mean) rather than the raw ~360 bins: random splits rarely pick the few
-  bins that matter, and features that are constant in good blocks can never be split on.
+  (largest, 2nd, 3rd, mean). Run on the raw ~360 bins it was poor (AUC 0.72): random splits
+  rarely pick the few bins that matter, and features that are constant in good blocks can never
+  be split on.
 - **Autoencoder:** `MLPRegressor` (32-8-32), score = reconstruction error.
 - **Threshold:** the (1 − target FPR) quantile of held-out good runs, optionally plus a
-  safety margin of `THRESHOLD_MARGIN` × (quantile − median). The margin defaults to 0.
+  safety margin of `THRESHOLD_MARGIN` × (quantile − median). The margin defaults to 0; see the
+  note under the detection results.
+
+## Results
+
+All numbers come from the real Open Data pool (443k events after selection) and the
+default detector (≈ 19 kB/event, 2000 events per lumi block). Reproduce them with
+`python scripts/make_results.py` and `make train`.
+
+### 1. Reconstruction validation
+
+![reconstruction validation](docs/img/reco_validation.png)
+
+Over 12,099 truth leptons (3 blocks, every event sampled): reconstruction efficiency, charge
+and identification are all 100 %. pT resolution is **0.27 %** for muons (track) and **2.16 %**
+for electrons (calorimeter), with biases of −0.00 % and +0.12 %. The Z peak from reconstructed
+leptons matches the peak from the truth leptons of the same events.
+
+### 2. Healthy vs faulty lumi blocks
+
+![faults](docs/img/faults.png)
+
+Left: one lumi block with `calo_scale` δ = −1.2 %. Its Z→ee peak moves from 90.36 to 89.28 GeV
+(**−1.20 %**, i.e. ≈ δ), while Z→μμ is unchanged because muons do not use the calorimeter.
+Right: `dead_region`. The lepton occupancy ratio faulty / healthy is empty exactly inside the
+injected η–φ window (dashed). `noise_burst` raises the noise-hit and cell counts by
+1 + fraction·(multiplier − 1). `misalignment` (one layer rotated by 200–500 µm in r-φ) shifts
+q/pT by a constant, which shows up in the muon ⟨q/pT⟩ monitor. All four signatures are asserted
+in `tests/unit/test_fault_visibility.py`.
+
+### 3. Detection (held-out good runs + evaluation runs with 50 % fault probability)
+
+10 reference runs × 20 blocks for training (3 runs held out) plus 10 evaluation runs with a 50 %
+fault probability per block (96 faulty blocks, 104 + 60 good ones). Target FPR 1 %:
+
+| model | FPR | recall | AUC | dead_region | calo_scale | noise_burst | misalignment |
+|---|---|---|---|---|---|---|---|
+| **IsolationForest** (default) | 0.006 | 0.917 | 0.977 | 1.00 | 1.00 | 1.00 | 0.56 |
+| autoencoder (MLP 32-8-32) | 0.006 | 0.844 | 0.960 | 1.00 | 0.96 | 1.00 | 0.22 |
+| χ² baseline | 0.012 | 0.938 | 0.976 | 1.00 | 1.00 | 1.00 | 0.67 |
+
+Recall vs fault size (IsolationForest): dead regions of 0.5–1.3 (η × φ area), calorimeter shifts
+of 1–5 % and every noise burst are all caught. Misalignment is the hard case: 0/6 at 200–290 µm,
+4/6 at 290–410 µm, 6/6 at 410–500 µm. With 2000 events per block, the muon curvature bias of
+the smallest shifts is within the block-to-block noise.
+
+Honest note: on this data the simple χ² baseline is as good as the forest, and it tolerates a
+threshold safety margin much better. With `THRESHOLD_MARGIN=0.5` χ² keeps recall 0.94 at
+FPR 0.000, while the forest drops to 0.66, because its scores are bounded and the margin eats
+its tail. A per-block FPR of 0.6 % still sends ~11 % of good 20-block runs to manual review.
+`MODEL_KIND=chi2 THRESHOLD_MARGIN=0.5` is the better operating point if that matters.
+
+![ROC](docs/img/roc.png)
+
+### 4. End-to-end test
+
+`make e2e` runs 3 runs × 20 lumi blocks (1000 events, ¼ noise for speed). Run 1 has no faults;
+runs 2 and 3 have a 40 % fault probability per block. The model is trained on 8 separate
+reference runs. The test asserts that every block is processed and registered in its run
+dataset, that run 1 is auto-signed-off with a closed dataset labelled `dq_status=good`, that
+runs 2 and 3 are `pending_manual`, that recall ≥ 0.6 and FPR ≤ 0.05, and that approving closes
+the remaining datasets. Last run: **recall 1.00, FPR 0.00** (18 faulty / 42 good blocks).
+
+### 5. Load test, dashboard and resource usage
+
+`make load` ramps the input to 1×, 3× and 10× of `RATE` with 1 and N workers. It writes
+`results/load/{samples.csv,summary.json,load.png,docker_stats.txt}`: backlog and latency over
+time, reconstruction CPU per block, and a `docker stats` snapshot per step.
+
+**Not measured here.** The development machine had ~4 GB of free disk (too little for the Rucio
+images), and kind and Multipass were not installed. So `make load` and the kind/VM demo were not
+run, and the dashboard screenshot and the full-setup RAM figure are still to be added by running
+them. What was measured: a smoke test of the local-mode compose stack (pipeline services +
+Postgres, with `CATALOG_BACKEND=fake` instead of Rucio), driven by the host emulator and the bash
+uploader with real Open Data blocks (2000 events, ≈ 38 MB each; 166 MB for a block with a noise burst). The trainer container
+published the model, the faulty blocks (calo_scale, noise_burst) were flagged, the clean ones
+were not, and the run went to `pending_manual` and was approved through the dashboard form.
+Reconstruction took 0.17–0.19 s CPU per block (2.1 s for a block with a 7.7× noise burst), with
+2–6 s from upload to score. Idle `docker stats`:
+
+| container | memory |
+|---|---|
+| postgres | 29 MiB |
+| ingest-api | 106 MiB |
+| dq-worker (1) | 25 MiB idle |
+| signoff | 37 MiB |
+| dashboard | 135 MiB |
+
+Memory limits set in the manifests and compose files: Postgres 256 Mi, ingest 256 Mi,
+2 workers × 512 Mi, sign-off 192 Mi, dashboard 256 Mi, Rucio server 768 Mi + DB 256 Mi +
+3 daemons × 256 Mi, VM 1 GiB, kind node ~1 GiB. In total that is about 5 GiB, within the
+~7 GB budget.
+
+## Testing
+
+| Suite | Count | What |
+|---|---|---|
+| C++ (GoogleTest) | 72 | config/hash, helix–layer intersection, curvature ↔ pT for both charges, sagitta, shower energy conservation, energy resolution, noise, each fault on a hand-made event, pacing (fake clock + real clock), block boundaries, atomic writes, determinism, format round trip, CLI/config file |
+| Python unit | 165 | formats incl. C++ ↔ Python cross-reads, Open Data conversion, fits, reconstruction, **sim ↔ reco closure** (nominal and 3× noise), **fault visibility**, features, models, thresholds, model store, state machine, Rucio adapter (FakeCatalog + stubbed client + unreachable real client), trainer, uploader, deployment consistency |
+| Integration (Postgres) | 39 | queue claiming with concurrent workers (no double claims, SKIP LOCKED), idempotent ingest incl. Rucio, Rucio outage + retry, worker, sign-off controller, dashboard |
+| Rucio integration | 4 | against `make rucio` (`RUCIO_URL=... pytest -m rucio`) |
+| End-to-end | 4 + 1 | in-process (always) and against local mode (`make e2e-local`) |
+
+CI (`.github/workflows/ci.yml`) runs the C++ build and tests, pytest with a Postgres service,
+the in-process end-to-end test, OpenVox `parser validate`, kubeconform on the kustomize output,
+`docker compose config` and shellcheck.
 
 ## Notes
 
