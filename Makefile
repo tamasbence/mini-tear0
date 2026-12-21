@@ -37,8 +37,8 @@ NETWORK  = $(if $(filter kind,$(strip $(MODE))),kind,tier0)
 
 export T0_DISK_HOST
 
-.PHONY: help venv data data-synthetic emulator network rucio vm puppet-apply cluster datasets train demo local \
-        local-emulator test test-cpp lint test-python lint-manifests e2e e2e-local clean
+.PHONY: help venv data data-synthetic emulator network rucio vm puppet-apply cluster datasets train demo \
+        local local-emulator test test-cpp lint test-python lint-manifests e2e e2e-local load clean
 
 help:  ## Show the targets
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
@@ -134,7 +134,7 @@ $(EMULATOR):
 test: test-cpp lint test-python lint-manifests  ## All unit tests (C++, Python, lint, manifest checks)
 
 lint: venv  ## Python lint (ruff)
-	$(VENV)/bin/ruff check services data_fetch tests
+	$(VENV)/bin/ruff check services data_fetch tests scripts
 
 test-cpp: emulator
 
@@ -153,10 +153,13 @@ e2e-local: venv  ## End-to-end against the running local mode (make local first)
 	E2E_INGEST_URL=http://localhost:8000 E2E_DASHBOARD_URL=http://localhost:8080 \
 		$(PY) -m pytest tests/e2e/test_local_mode.py -q -s
 
+load: venv $(EMULATOR)  ## Ramp the rate (1x, 3x, 10x) and worker replicas; save CSV + plots
+	$(PY) scripts/load_test.py --mode $(strip $(MODE)) --emulator $(EMULATOR) --pool $(POOL) --out results/load
+
 clean:  ## Tear down VM, cluster, Rucio, generated data
 	-multipass delete --purge $(VM)
 	-kind delete cluster --name $(CLUSTER)
 	-docker compose --profile train down -v
 	-T0_NETWORK=tier0 docker compose -f rucio/docker-compose.yml down -v
 	-pkill -f "$(EMULATOR) --pool" ; pkill -f daq-uploader.sh
-	rm -rf build data/t0disk data/outbox data/sent data/truth data/*.log
+	rm -rf build data/t0disk data/outbox data/sent data/truth data/*.log results/load

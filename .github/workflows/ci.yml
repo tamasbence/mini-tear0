@@ -31,7 +31,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12", cache: pip}
       - run: pip install -e ".[data,plots,rucio,test]"
-      - run: ruff check services data_fetch tests
+      - run: ruff check services data_fetch tests scripts
       - name: Build the emulator (needed by the closure, fault and e2e tests)
         run: |
           cmake -S daq_emulator -B build/daq_emulator -DCMAKE_BUILD_TYPE=Release -DDAQ_BUILD_TESTS=OFF
