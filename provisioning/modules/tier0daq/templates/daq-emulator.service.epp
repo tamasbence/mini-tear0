@@ -1,0 +1,16 @@
+<%- | String $binary | -%>
+# Managed by OpenVox (tier0daq).
+[Unit]
+Description=Toy detector + DAQ emulator
+After=network-online.target
+
+[Service]
+User=daq
+Group=daq
+ExecStart=<%= $binary %> --config /etc/daq/emulator.conf
+Restart=on-failure
+RestartSec=5
+CPUAccounting=yes
+
+[Install]
+WantedBy=multi-user.target

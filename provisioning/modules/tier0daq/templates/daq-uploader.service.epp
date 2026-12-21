@@ -1,0 +1,17 @@
+<%- | String $uploader | -%>
+# Managed by OpenVox (tier0daq).
+[Unit]
+Description=Ship finished lumi-block files to the Tier-0 ingest API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=daq
+Group=daq
+EnvironmentFile=/etc/daq/uploader.env
+ExecStart=<%= $uploader %>
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

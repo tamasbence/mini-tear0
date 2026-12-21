@@ -46,11 +46,10 @@ the hits, scores every block with an anomaly-detection model and signs runs off 
 **Local mode** (no VM, no kind) runs the same services with `docker compose` and the emulator
 on the host. It is used for development, CI and the end-to-end test.
 
-Status: milestones 1–5 (local mode) done; the kind deployment and the OpenVox-provisioned VM are next.
-
 ## Quick start
 
-Requirements: Linux, Docker, Python 3.12, a C++17 compiler.
+Requirements: Linux (or macOS with Multipass and kind), Docker, Python 3.12, a C++17 compiler;
+Multipass, kind and kubectl for the full demo.
 
 ```bash
 make venv emulator          # Python env (+ cmake), build the C++ emulator, run its unit tests
@@ -61,6 +60,12 @@ make e2e                    # end-to-end: emulator -> ingest -> worker -> sign-o
 # Local mode (services + Rucio in docker compose, emulator on the host)
 make local                  # then open http://localhost:8080
 
+# Full demo: kind + VM
+make rucio MODE=kind        # minimal Rucio on the "kind" network, bootstrap
+make cluster                # kind cluster, image, manifests
+make vm                     # Multipass VM, OpenVox (masterless puppet apply)
+make train MODE=kind        # reference pass (no faults) + evaluation pass + trainer Job
+make demo                   # start the emulator in the VM with faults on
 make clean
 ```
 
@@ -81,7 +86,8 @@ All targets are deterministic for a fixed `SEED`. The demo knobs are `RATE`, `FA
 | `services/trainer/` | streams emulator blocks into a features dataset (disk stays at a few blocks), trains IsolationForest / autoencoder / χ², picks the threshold on held-out good runs, evaluates against truth, ROC |
 | `services/dashboard/` | server-rendered pages + JSON API, SVG histograms vs reference, approve/reject, ops view |
 | `rucio/` | pinned `release-42.1.0` images, idempotent `bootstrap.sh` (account, scope, POSIX RSE, limits) |
-| `provisioning/` | `daq-uploader.sh` (bash + curl; posts finished blocks, moves them to `sent/`) |
+| `deploy/` | kind config (port mappings, `/srv/t0disk` mount), plain manifests via one kustomization, trainer Job, optional HPA |
+| `provisioning/` | cloud-init (installs the OpenVox agent from apt.voxpupuli.org), module `tier0daq` (packages, user, dirs, build, `emulator.conf` template, systemd units, cleanup timer), uploader |
 
 ### Reconstruction (in `services/common/reco`, vectorised over a whole lumi block)
 
@@ -115,8 +121,8 @@ event and noise level.
   dev defaults.
 - **Disk:** raw data is generated on the fly and never pre-generated. On T0_DISK, disk use is
   bounded by the Rucio rule lifetime: judge-cleaner removes expired rules and the greedy reaper
-  deletes the files. The trainer's dataset pass deletes every block right after
-  extracting its features.
+  deletes the files. The VM's `sent/` directory is cleaned by a timer. The trainer's dataset pass
+  deletes every block right after extracting its features.
 - **Rejecting a run never deletes data:** it only labels the dataset (`dq_status=bad`) and closes it.
 - **Non-goals (v1):** pattern recognition, endcaps, material effects, FTS / multi-RSE
   replication, real authentication, GPUs / deep-learning frameworks, Helm.

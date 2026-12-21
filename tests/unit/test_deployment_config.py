@@ -1,7 +1,9 @@
-"""Static checks that keep manifests, compose files and the code base consistent."""
+"""Static checks that keep manifests, compose files, Puppet code and the code base consistent."""
 
 import importlib
 import re
+import shutil
+import subprocess
 
 import pytest
 import yaml
@@ -9,6 +11,8 @@ import yaml
 from services.common.detector import REPO_ROOT
 
 K8S = REPO_ROOT / "deploy" / "k8s"
+PUPPET = REPO_ROOT / "provisioning"
+MODULE = PUPPET / "modules" / "tier0daq"
 
 
 def load_all(path):
@@ -106,3 +110,50 @@ def test_rucio_versions_match_the_client_library():
     assert len(versions) == 1
     pyproject = (REPO_ROOT / "pyproject.toml").read_text()
     assert f"rucio-clients=={versions.pop()}" in pyproject
+
+
+# ---------------------------------------------------------------- OpenVox / Puppet
+
+def test_every_template_used_by_the_module_exists():
+    init = (MODULE / "manifests" / "init.pp").read_text()
+    for template in re.findall(r"epp\('tier0daq/([^']+)'", init):
+        assert (MODULE / "templates" / template).exists(), template
+    for source in re.findall(r"puppet:///modules/tier0daq/([^']+)'", init):
+        assert (MODULE / "files" / source).exists(), source
+
+
+def test_site_manifest_uses_only_core_functions():
+    site = (PUPPET / "manifests" / "site.pp").read_text()
+    for stdlib_function in ("pick(", "str2bool(", "merge("):
+        assert stdlib_function not in site
+
+
+@pytest.mark.skipif(not shutil.which("puppet"), reason="puppet/openvox not installed")
+def test_puppet_parser_validate():
+    files = [*PUPPET.rglob("*.pp")]
+    subprocess.run(["puppet", "parser", "validate", *map(str, files)], check=True)
+    for template in (MODULE / "templates").glob("*.epp"):
+        subprocess.run(["puppet", "epp", "validate", str(template)], check=True)
+
+
+def render_epp(path, values):
+    """Good-enough EPP rendering for templates that only interpolate parameters."""
+    text = re.sub(r"<%- \|.*?\| -%>\n", "", path.read_text(), flags=re.S)
+    return re.sub(r"<%= \$(\w+) %>", lambda m: str(values[m.group(1)]), text)
+
+
+@pytest.mark.emulator
+def test_rendered_emulator_conf_is_accepted_by_the_emulator(emulator, pool_path, tmp_path):
+    source = tmp_path / "src"
+    (source / "data" / "pool").mkdir(parents=True)
+    (source / "formats").mkdir()
+    shutil.copy(pool_path, source / "data" / "pool" / "events.bin")
+    shutil.copy(REPO_ROOT / "formats" / "detector.yaml", source / "formats")
+    conf = render_epp(MODULE / "templates" / "emulator.conf.epp", {
+        "source_dir": source, "rate": 0, "seed": 3, "fault_prob": 0.5, "faults": "calo_scale",
+        "noise_scale": 0.1, "events_per_lb": 5, "lbs_per_run": 2, "first_run": 4})
+    conf = conf.replace("/var/daq/outbox", str(tmp_path)).replace("/var/daq/truth", str(tmp_path))
+    (tmp_path / "emulator.conf").write_text(conf)
+    subprocess.run([str(emulator), "--config", str(tmp_path / "emulator.conf"), "--max-blocks", "1", "--quiet"],
+                   check=True, capture_output=True)
+    assert (tmp_path / "run000004_lb0001.raw").exists()

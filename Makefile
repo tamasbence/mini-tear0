@@ -25,16 +25,20 @@ EVAL_RUNS     ?= 10
 EVENTS_PER_LB ?= 2000
 LBS_PER_RUN   ?= 20
 
-# kind
+# kind / VM
 CLUSTER  := tier0
+VM       := tier0-daq
+VM_CPUS  ?= 2
+VM_MEM   ?= 1G
+VM_DISK  ?= 10G
 KUBECTL  := kubectl --context kind-$(CLUSTER) -n tier0
 MODE     ?= local          # local | kind: where `make train` runs the trainer
 NETWORK  = $(if $(filter kind,$(strip $(MODE))),kind,tier0)
 
 export T0_DISK_HOST
 
-.PHONY: help venv data data-synthetic emulator network rucio cluster datasets train local local-emulator test \
-        test-cpp lint test-python lint-manifests e2e e2e-local clean
+.PHONY: help venv data data-synthetic emulator network rucio vm puppet-apply cluster datasets train demo local \
+        local-emulator test test-cpp lint test-python lint-manifests e2e e2e-local clean
 
 help:  ## Show the targets
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
@@ -65,6 +69,22 @@ rucio: network  ## Start minimal Rucio (docker compose) and run the idempotent b
 	T0_NETWORK=$(NETWORK) docker compose -f rucio/docker-compose.yml up -d --wait rucio-server judge-evaluator judge-cleaner reaper
 	T0_NETWORK=$(NETWORK) docker compose -f rucio/docker-compose.yml run --rm rucio-client bash /bootstrap.sh
 
+vm:  ## Create the Multipass VM and provision it with OpenVox (masterless puppet apply)
+	multipass info $(VM) >/dev/null 2>&1 || multipass launch 24.04 --name $(VM) --cpus $(VM_CPUS) \
+		--memory $(VM_MEM) --disk $(VM_DISK) --cloud-init provisioning/cloud-init.yaml
+	multipass exec $(VM) -- cloud-init status --wait
+	multipass info $(VM) | grep -q /opt/src/mini-tier0 || multipass mount $(CURDIR) $(VM):/opt/src/mini-tier0
+	$(MAKE) puppet-apply
+
+puppet-apply:
+	host=$${VM_HOST_IP:-$$(multipass exec $(VM) -- ip route | awk '/default/ {print $$3; exit}')}; \
+	multipass exec $(VM) -- sudo env FACTER_tier0_ingest_url=http://$$host:8000 \
+		FACTER_tier0_rate=$(RATE) FACTER_tier0_fault_prob=$(FAULT_PROB) \
+		FACTER_tier0_emulator_running=$${EMULATOR_RUNNING:-false} \
+		/opt/puppetlabs/bin/puppet apply --detailed-exitcodes \
+		--modulepath /opt/src/mini-tier0/provisioning/modules \
+		/opt/src/mini-tier0/provisioning/manifests/site.pp; rc=$$?; [ $$rc -eq 0 ] || [ $$rc -eq 2 ]
+
 cluster: MODE=kind
 cluster:  ## Create the kind cluster, build + load the image, apply the manifests
 	@mkdir -p $(T0_DISK_HOST) $(TRAINING)
@@ -89,6 +109,10 @@ ifeq ($(strip $(MODE)),kind)
 else
 	docker compose --profile train run --rm trainer
 endif
+
+demo:  ## Start the emulator in the VM with faults on; print the dashboard URL
+	EMULATOR_RUNNING=true $(MAKE) puppet-apply
+	@echo "Dashboard: http://localhost:8080   (ingest metrics: http://localhost:8000/metrics)"
 
 local: MODE=local
 local: network rucio  ## Local mode: compose (services + Rucio) + host-run emulator and uploader
@@ -119,6 +143,8 @@ test-python: venv $(EMULATOR)
 
 lint-manifests: venv
 	$(PY) -m pytest tests/unit/test_deployment_config.py -q
+	@if command -v puppet >/dev/null; then puppet parser validate $$(find provisioning -name '*.pp'); \
+	  else echo "puppet not installed: parser validation skipped (runs in CI)"; fi
 
 e2e: venv $(EMULATOR)  ## End-to-end test (in-process services + real emulator + Postgres)
 	$(PY) -m pytest tests/e2e -q -s
@@ -127,7 +153,8 @@ e2e-local: venv  ## End-to-end against the running local mode (make local first)
 	E2E_INGEST_URL=http://localhost:8000 E2E_DASHBOARD_URL=http://localhost:8080 \
 		$(PY) -m pytest tests/e2e/test_local_mode.py -q -s
 
-clean:  ## Tear down cluster, Rucio, generated data
+clean:  ## Tear down VM, cluster, Rucio, generated data
+	-multipass delete --purge $(VM)
 	-kind delete cluster --name $(CLUSTER)
 	-docker compose --profile train down -v
 	-T0_NETWORK=tier0 docker compose -f rucio/docker-compose.yml down -v

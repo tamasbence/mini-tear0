@@ -1,0 +1,10 @@
+# Managed by OpenVox (tier0daq).
+[Unit]
+Description=Periodic cleanup of /var/daq/sent
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=10min
+
+[Install]
+WantedBy=timers.target

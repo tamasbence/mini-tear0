@@ -1,0 +1,13 @@
+#cloud-config
+# Multipass VM for the DAQ emulator. cloud-init only installs the OpenVox agent from the
+# Vox Pupuli repository; everything else is configured by a masterless `puppet apply`
+# (see `make vm`) on the manifests mounted from provisioning/.
+package_update: true
+packages:
+  - curl
+  - ca-certificates
+runcmd:
+  - curl -fsSL -o /tmp/openvox-release.deb https://apt.voxpupuli.org/openvox8-release-ubuntu24.04.deb
+  - dpkg -i /tmp/openvox-release.deb
+  - apt-get update
+  - DEBIAN_FRONTEND=noninteractive apt-get install -y openvox-agent

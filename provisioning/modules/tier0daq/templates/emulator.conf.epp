@@ -1,0 +1,24 @@
+<%- |
+  String  $source_dir,
+  Integer $rate,
+  Integer $seed,
+  Float   $fault_prob,
+  String  $faults,
+  Float   $noise_scale,
+  Integer $events_per_lb,
+  Integer $lbs_per_run,
+  Integer $first_run,
+| -%>
+# Managed by OpenVox (tier0daq). Same keys as the daq-emulator long options.
+pool = <%= $source_dir %>/data/pool/events.bin
+detector = <%= $source_dir %>/formats/detector.yaml
+outdir = /var/daq/outbox
+truth-dir = /var/daq/truth
+rate = <%= $rate %>
+seed = <%= $seed %>
+fault-prob = <%= $fault_prob %>
+faults = <%= $faults %>
+noise-scale = <%= $noise_scale %>
+events-per-lb = <%= $events_per_lb %>
+lbs-per-run = <%= $lbs_per_run %>
+first-run = <%= $first_run %>

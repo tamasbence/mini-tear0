@@ -1,0 +1,9 @@
+<%- | Integer $max_age_min | -%>
+# Managed by OpenVox (tier0daq).
+[Unit]
+Description=Remove shipped lumi-block files older than <%= $max_age_min %> minutes
+
+[Service]
+Type=oneshot
+User=daq
+ExecStart=/usr/bin/find /var/daq/sent -name '*.raw' -mmin +<%= $max_age_min %> -delete
