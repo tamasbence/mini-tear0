@@ -120,5 +120,5 @@ def test_parquet_output_matches_the_pool(tmp_path):
 
 def test_synthetic_cli_writes_pool_and_parquet(tmp_path):
     fetch.main(["--synthetic", "500", "--out", str(tmp_path)])
-    assert len(decode_pool((tmp_path / "events.bin").read_bytes())) == 500
+    assert len(decode_pool((tmp_path / "events.npy").read_bytes())) == 500
     assert (tmp_path / "events.parquet").exists()

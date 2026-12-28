@@ -147,7 +147,7 @@ def test_rendered_emulator_conf_is_accepted_by_the_emulator(emulator, pool_path,
     source = tmp_path / "src"
     (source / "data" / "pool").mkdir(parents=True)
     (source / "formats").mkdir()
-    shutil.copy(pool_path, source / "data" / "pool" / "events.bin")
+    shutil.copy(pool_path, source / "data" / "pool" / "events.npy")
     shutil.copy(REPO_ROOT / "formats" / "detector.yaml", source / "formats")
     conf = render_epp(MODULE / "templates" / "emulator.conf.epp", {
         "source_dir": source, "rate": 0, "seed": 3, "fault_prob": 0.5, "faults": "calo_scale",

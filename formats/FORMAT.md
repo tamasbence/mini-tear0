@@ -7,20 +7,17 @@ Reference implementations:
 C++ `daq_emulator/src/truth_pool.cpp`, `daq_emulator/src/raw_format.cpp`;
 Python `services/common/formats/truth_pool.py`, `services/common/formats/raw.py`.
 
-## 1. Truth pool — `data/pool/events.bin`
+## 1. Truth pool — `data/pool/events.npy`
 
 The pool holds the Open Data reconstructed leptons that the toy detector treats as the "truth".
 
-Header (24 bytes):
+The file is a standard [NumPy `.npy`](https://numpy.org/doc/stable/reference/generated/numpy.lib.format.html)
+file, version 1.0, holding a 1-D structured array: `np.load("data/pool/events.npy")` reads it. The text
+header describes the record layout and the number of events. The C++ reader accepts only the layout
+below, written the way NumPy writes it.
 
-| offset | type     | field                       |
-|-------:|----------|-----------------------------|
-| 0      | char[8]  | magic `T0POOL01`            |
-| 8      | u32      | format version (`1`)        |
-| 12     | u32      | record size (`100`)         |
-| 16     | u64      | number of events            |
-
-Then `n_events` fixed-size records (100 bytes each):
+After the header come `n_events` fixed-size records (100 bytes each; field names are those of
+`RECORD_DTYPE` in `truth_pool.py`):
 
 | offset | type      | field                                  |
 |-------:|-----------|----------------------------------------|

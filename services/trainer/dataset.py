@@ -9,7 +9,7 @@ truth_faults.jsonl. Output is one JSON line per block:
 
 Usage:
     python -m services.trainer.dataset --emulator build/daq_emulator/daq-emulator \
-        --pool data/pool/events.bin --out data/training/reference.jsonl --runs 10
+        --pool data/pool/events.npy --out data/training/reference.jsonl --runs 10
 """
 
 from __future__ import annotations

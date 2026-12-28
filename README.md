@@ -23,7 +23,7 @@ the hits, scores every block with an anomaly-detection model and signs runs off 
 ## Architecture
 
 ```
-[host, offline]  make data ──► data/pool/events.bin + events.parquet  (Open Data leptons = "truth")
+[host, offline]  make data ──► data/pool/events.npy + events.parquet  (Open Data leptons = "truth")
                          │ (mounted into the VM)
                          ▼
 [VM, OpenVox-provisioned]                                       provisioning/

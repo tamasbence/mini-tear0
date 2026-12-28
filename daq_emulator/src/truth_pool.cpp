@@ -9,19 +9,35 @@
 namespace daq {
 namespace {
 
-constexpr char kMagic[] = "T0POOL01";
-constexpr std::uint32_t kVersion = 1;
-constexpr std::uint32_t kRecordSize = 100;
-constexpr std::size_t kHeaderSize = 24;
+// NumPy .npy version 1.0: magic, version, u16 header length, then a Python dict literal padded
+// with spaces and ended by a newline. NumPy always writes the dict in this exact form, so the
+// record layout is checked by comparing text; only the event count varies.
+const std::string kMagic("\x93NUMPY\x01\x00", 8);
+const std::string kDictBegin =
+    "{'descr': [('event_number', '<u8'), ('run_number', '<u4'), ('n_lep', '|u1'), "
+    "('_reserved', '|V3'), ('met', '<f4'), "
+    "('leptons', [('pt', '<f4'), ('eta', '<f4'), ('phi', '<f4'), ('e', '<f4'), "
+    "('type', '|i1'), ('charge', '|i1'), ('_reserved', '|V2')], (4,))], "
+    "'fortran_order': False, 'shape': (";
+const std::string kDictEnd = ",), }";
+constexpr std::size_t kPreambleSize = 10;  // magic + version + header length
+constexpr std::size_t kHeaderSize = 384;   // whole header as NumPy pads it (a multiple of 64)
+constexpr std::size_t kRecordSize = 100;
+
+std::string npyDict(std::size_t nEvents) {
+  return kDictBegin + std::to_string(nEvents) + kDictEnd;
+}
 
 }  // namespace
 
 std::string encodeTruthPool(const std::vector<TruthEvent>& events) {
   ByteWriter w;
-  w.fixedString(kMagic, 8);
-  w.u32(kVersion);
-  w.u32(kRecordSize);
-  w.u64(events.size());
+  std::string dict = npyDict(events.size());
+  dict.resize(kHeaderSize - kPreambleSize - 1, ' ');
+  dict += '\n';
+  w.fixedString(kMagic, kMagic.size());
+  w.u16(static_cast<std::uint16_t>(dict.size()));
+  w.fixedString(dict, dict.size());
   for (const auto& ev : events) {
     if (ev.leptons.size() > kMaxLeptons) throw std::runtime_error("too many leptons in event");
     w.u64(ev.eventNumber);
@@ -48,12 +64,24 @@ std::string encodeTruthPool(const std::vector<TruthEvent>& events) {
 }
 
 std::vector<TruthEvent> decodeTruthPool(const std::string& bytes) {
+  if (bytes.compare(0, kMagic.size(), kMagic) != 0) {
+    throw std::runtime_error("truth pool: not a .npy version 1.0 file");
+  }
   ByteReader r(bytes);
-  if (r.fixedString(8) != kMagic) throw std::runtime_error("truth pool: bad magic");
-  if (r.u32() != kVersion) throw std::runtime_error("truth pool: unsupported version");
-  if (r.u32() != kRecordSize) throw std::runtime_error("truth pool: unexpected record size");
-  const std::uint64_t n = r.u64();
-  if (r.remaining() != n * kRecordSize) throw std::runtime_error("truth pool: size mismatch");
+  r.skip(kMagic.size());
+  const std::size_t dictSize = r.u16();
+  const std::size_t dictOffset = r.offset();
+  r.skip(dictSize);
+
+  std::string dict = bytes.substr(dictOffset, dictSize);
+  dict.erase(dict.find_last_not_of(" \n") + 1);
+  if (dict.compare(0, kDictBegin.size(), kDictBegin) != 0) {
+    throw std::runtime_error("truth pool: unexpected record layout");
+  }
+  const std::size_t n = r.remaining() / kRecordSize;
+  if (r.remaining() % kRecordSize != 0 || dict != npyDict(n)) {
+    throw std::runtime_error("truth pool: size mismatch");
+  }
 
   std::vector<TruthEvent> events(n);
   for (auto& ev : events) {
@@ -75,7 +103,6 @@ std::vector<TruthEvent> decodeTruthPool(const std::string& bytes) {
       if (i < nLep) ev.leptons.push_back(l);
     }
   }
-  static_assert(kHeaderSize == 24, "header layout");
   return events;
 }
 

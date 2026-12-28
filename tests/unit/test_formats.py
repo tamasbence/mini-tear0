@@ -61,21 +61,24 @@ def _records():
 def test_truth_pool_layout_and_round_trip(tmp_path):
     records = _records()
     data = truth_pool.encode_pool(records)
-    assert len(data) == 24 + 3 * 100
-    assert data[:8] == b"T0POOL01"
-    path = tmp_path / "events.bin"
+    assert len(data) == 384 + 3 * 100
+    assert data[:8] == b"\x93NUMPY\x01\x00"
+    path = tmp_path / "events.npy"
     truth_pool.write_pool(path, records)
     back = truth_pool.read_pool(path)
+    np.testing.assert_array_equal(np.load(path), back)  # a plain .npy file
     np.testing.assert_array_equal(back["leptons"]["pt"], records["leptons"]["pt"])
     np.testing.assert_array_equal(back["event_number"], records["event_number"])
-    assert not (tmp_path / "events.bin.tmp").exists()
+    assert not (tmp_path / "events.npy.tmp").exists()
 
 
 @pytest.mark.parametrize("mutate", [
     lambda d: b"XXXXXXXX" + d[8:],          # magic
     lambda d: d[:-1],                       # truncated
     lambda d: d[:10],                       # no header
-    lambda d: d[:8] + b"\x02" + d[9:],      # version
+    lambda d: d[:6] + b"\x09" + d[7:],      # version
+    lambda d: d.replace(b"'<f4'", b"'<i4'", 1),  # record layout
+    lambda d: d + b"\x00",                  # trailing data
 ])
 def test_truth_pool_rejects_corrupt_files(mutate):
     with pytest.raises(ValueError):

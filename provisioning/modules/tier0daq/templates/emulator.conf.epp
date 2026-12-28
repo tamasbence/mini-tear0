@@ -10,7 +10,7 @@
   Integer $first_run,
 | -%>
 # Managed by OpenVox (tier0daq). Same keys as the daq-emulator long options.
-pool = <%= $source_dir %>/data/pool/events.bin
+pool = <%= $source_dir %>/data/pool/events.npy
 detector = <%= $source_dir %>/formats/detector.yaml
 outdir = /var/daq/outbox
 truth-dir = /var/daq/truth

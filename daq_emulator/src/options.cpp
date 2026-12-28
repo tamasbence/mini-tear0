@@ -126,7 +126,7 @@ std::string usage() {
   return R"(daq-emulator: toy detector + DAQ emulator writing raw lumi-block files
 
 Required:
-  --pool PATH               truth pool (events.bin)
+  --pool PATH               truth pool (events.npy)
   --detector PATH           detector config (formats/detector.yaml)
 Output:
   --outdir DIR              where run<R>_lb<L>.raw files go (default .)

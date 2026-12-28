@@ -12,7 +12,7 @@ IMAGE       := mini-tier0:dev
 # Host directory backing the T0_DISK RSE (mounted into kind and the Rucio daemons).
 T0_DISK_HOST ?= $(CURDIR)/data/t0disk
 TRAINING     := $(T0_DISK_HOST)/training
-POOL         ?= data/pool/events.bin
+POOL         ?= data/pool/events.npy
 MAX_MB       ?= 300
 
 # Demo knobs (rate x ~20 kB/event x rule lifetime bounds the disk use: 50 Hz, 30 min ~ 1.8 GB).

@@ -2,7 +2,7 @@
 model comparison. Runs the C++ emulator on the truth pool; writes PNGs to docs/img/ and the
 numbers to docs/results.md.
 
-    python scripts/make_results.py --emulator build/daq_emulator/daq-emulator --pool data/pool/events.bin \
+    python scripts/make_results.py --emulator build/daq_emulator/daq-emulator --pool data/pool/events.npy \
         --training data/t0disk/training
 """
 

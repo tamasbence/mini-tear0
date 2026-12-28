@@ -1,5 +1,5 @@
 """Download ATLAS Open Data (13 TeV 2025 education release, 2to4lep skim) and convert it
-into the truth pool: data/pool/events.bin (+ events.parquet).
+into the truth pool: data/pool/events.npy (+ events.parquet).
 
     python -m data_fetch.fetch --max-mb 300           # real Open Data (default)
     python -m data_fetch.fetch --synthetic 200000     # no download: synthetic Z events
@@ -138,7 +138,7 @@ def main(argv: list[str] | None = None) -> None:
         records = convert_files(paths)
 
     a.out.mkdir(parents=True, exist_ok=True)
-    write_pool(a.out / "events.bin", records)
+    write_pool(a.out / "events.npy", records)
     write_parquet(records, a.out / "events.parquet")
     n_e = int(np.sum(records["leptons"]["type"] == 11))
     n_mu = int(np.sum(records["leptons"]["type"] == 13))

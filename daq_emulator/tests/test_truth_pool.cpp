@@ -7,7 +7,7 @@ using namespace daq;
 
 TEST(TruthPool, EncodesFixedSizeRecords) {
   const std::vector<TruthEvent> events = {test::dielectronEvent(1), test::dimuonEvent(2)};
-  EXPECT_EQ(encodeTruthPool(events).size(), 24u + 2u * 100u);
+  EXPECT_EQ(encodeTruthPool(events).size(), 384u + 2u * 100u);
 }
 
 TEST(TruthPool, RoundTrips) {
@@ -36,7 +36,7 @@ TEST(TruthPool, RoundTrips) {
 
 TEST(TruthPool, FileRoundTrip) {
   test::TempDir dir;
-  const std::string path = dir.path() + "/events.bin";
+  const std::string path = dir.path() + "/events.npy";
   saveTruthPool(path, {test::dielectronEvent(5)});
   const auto loaded = loadTruthPool(path);
   ASSERT_EQ(loaded.size(), 1u);
@@ -50,6 +50,16 @@ TEST(TruthPool, RejectsCorruptInput) {
   EXPECT_THROW(decodeTruthPool(badMagic), std::runtime_error);
   EXPECT_THROW(decodeTruthPool(bytes.substr(0, bytes.size() - 1)), std::runtime_error);
   EXPECT_THROW(decodeTruthPool(bytes.substr(0, 10)), std::runtime_error);
+}
+
+TEST(TruthPool, RejectsOtherRecordLayoutsAndCounts) {
+  const std::string bytes = encodeTruthPool({test::dielectronEvent()});
+  std::string otherType = bytes;
+  otherType.replace(otherType.find("'<f4'"), 5, "'<i4'");
+  EXPECT_THROW(decodeTruthPool(otherType), std::runtime_error);
+  std::string otherCount = bytes;
+  otherCount.replace(otherCount.find("(1,)"), 4, "(2,)");
+  EXPECT_THROW(decodeTruthPool(otherCount), std::runtime_error);
 }
 
 TEST(TruthPool, RejectsTooManyLeptons) {

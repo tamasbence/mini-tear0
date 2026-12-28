@@ -3,7 +3,7 @@ running deployment (local compose or kind), record backlog / rates / latency / r
 then save a CSV, a summary and plots.
 
     python scripts/load_test.py --mode local --emulator build/daq_emulator/daq-emulator \
-        --pool data/pool/events.bin --out results/load
+        --pool data/pool/events.npy --out results/load
 """
 
 from __future__ import annotations

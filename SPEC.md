@@ -36,7 +36,7 @@ stand-in for ATLAS reconstruction.
 ## 3. Architecture
 
 ```
-[host, offline]  make data ──► data/pool/events.bin + events.parquet  (compact truth events)
+[host, offline]  make data ──► data/pool/events.npy + events.parquet  (compact truth events)
                          │ (mounted into VM)
                          ▼
 [VM, OpenVox-provisioned]
@@ -96,8 +96,8 @@ and services plus Rucio run via `docker compose`. The kind + VM path is the demo
 - Read with `uproot` + `awkward`; keep only lepton arrays (`lep_pt`, `lep_eta`, `lep_phi`, `lep_e`,
   `lep_type`, `lep_charge`), run/event numbers if present, optionally MET.
 - Preselect: ≥ 2 leptons, |η| < 2.5. Cap leptons per event at 4.
-- Outputs: `data/pool/events.parquet` (Python tests, reference) and `data/pool/events.bin` (compact
-  fixed-size records, format in `formats/FORMAT.md`).
+- Outputs: `data/pool/events.parquet` (Python tests, reference) and `data/pool/events.npy` (compact
+  fixed-size records in a NumPy `.npy` file, layout in `formats/FORMAT.md`).
 - Unit tests: conversion on a tiny synthetic awkward array; binary round-trip.
 
 ### 5.2 Toy detector model (shared definition)
@@ -124,7 +124,7 @@ so simulation and reconstruction agree.
 
 - CMake project; deps: test framework (GoogleTest or Catch2 via `FetchContent`), a YAML reader for
   `detector.yaml` (e.g. yaml-cpp via FetchContent) or a simple key=value variant of the config.
-- Reads `events.bin` into memory; samples events (with replacement, seeded) and emits them at `--rate`
+- Reads `events.npy` into memory; samples events (with replacement, seeded) and emits them at `--rate`
   events/s (token bucket; `--rate 0` = as fast as possible for tests).
 - For each event: run the toy detector simulation (5.2), apply the block's fault (if any), append to the
   current lumi block.

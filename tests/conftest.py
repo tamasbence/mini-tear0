@@ -32,7 +32,7 @@ def detector() -> Detector:
 @pytest.fixture(scope="session")
 def pool_path(tmp_path_factory):
     """Synthetic Z -> ll truth pool shared by all tests."""
-    path = tmp_path_factory.mktemp("pool") / "events.bin"
+    path = tmp_path_factory.mktemp("pool") / "events.npy"
     write_pool(path, generate_events(20000, seed=7))
     return path
 
