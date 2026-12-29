@@ -91,7 +91,7 @@ and services plus Rucio run via `docker compose`. The kind + VM path is the demo
 ### 5.1 Data fetch (Python, offline)
 
 - Use `atlasopenmagic` to locate files of the 13 TeV education release (2025), skim **2to4lep**
-  (dilepton events give a Z peak). Fall back to direct URLs from the CERN Open Data portal if needed.
+  (dilepton events give a Z peak).
 - Download only the first N files / until a size cap (`--max-mb`, default 300).
 - Read with `uproot` + `awkward`; keep only lepton arrays (`lep_pt`, `lep_eta`, `lep_phi`, `lep_e`,
   `lep_type`, `lep_charge`), run/event numbers if present, optionally MET.

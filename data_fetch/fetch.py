@@ -22,29 +22,20 @@ log = logging.getLogger("data_fetch")
 
 RELEASE = "2025e-13tev-beta"
 SKIM = "2to4lep"
-# Used when atlasopenmagic is unavailable (same files, CERN Open Data portal).
-FALLBACK_URLS = [
-    f"https://opendata.cern.ch/eos/opendata/atlas/rucio/opendata/ODEO_FEB2025_v0_2to4lep_data15_period{p}.2to4lep.root"
-    for p in "DEFGHJ"
-]
 TREE = "analysis"
 
 
 def locate_urls() -> list[str]:
-    try:
-        import warnings
+    import warnings
 
-        import atlasopenmagic as atom
-        atom.set_release(RELEASE)
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", DeprecationWarning)  # get_urls_data is the skim-level call
-            urls = atom.get_urls_data(SKIM, protocol="https")
-        urls = [u.removeprefix("simplecache::") for u in urls]
-        if urls:
-            return sorted(urls)
-    except Exception as exc:  # noqa: BLE001 - any failure: use the portal URLs
-        log.warning("atlasopenmagic unavailable (%s); using fallback URLs", exc)
-    return FALLBACK_URLS
+    import atlasopenmagic as atom
+    atom.set_release(RELEASE)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)  # get_urls_data is the skim-level call
+        urls = atom.get_urls_data(SKIM, protocol="https")
+    if not urls:
+        raise RuntimeError(f"atlasopenmagic returned no files for {RELEASE}, skim {SKIM}")
+    return sorted(u.removeprefix("simplecache::") for u in urls)
 
 
 def remote_size(url: str) -> int | None:
