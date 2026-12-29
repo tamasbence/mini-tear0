@@ -5,6 +5,8 @@ emulator streams lumi-block files, a Python pipeline on Kubernetes reconstructs 
 the hits, scores every block with an anomaly-detection model and signs runs off automatically
 (or asks a human), while every file is catalogued in Rucio.
 
+![Real leptons are turned into simulated detector hits, then reconstructed, checked and signed off](docs/img/concept.png)
+
 ## What is real and what is simulated
 
 - **Real:** the input events. ATLAS Open Data (13 TeV education release 2025, `2to4lep` skim)
@@ -31,26 +33,7 @@ the ATLAS collaboration for providing it. Neither ATLAS nor CERN endorses this p
 
 ## Architecture
 
-```
-[host, offline]  make data ──► data/pool/events.npy + events.parquet  (Open Data leptons = "truth")
-                         │ (mounted into the VM)
-                         ▼
-[VM, OpenVox-provisioned]                                       provisioning/
-   daq-emulator (C++): sample event → toy detector sim → fault → lumi-block raw file
-        ──► /var/daq/outbox/*.raw ──► daq-uploader (systemd, bash + curl) ──HTTP──►
-                                                                     │
-[kind cluster]                                                       ▼            deploy/
-   ingest-api (FastAPI) ──► T0_DISK (deterministic path) + Postgres lumi_blocks (= work queue)
-        └──► Rucio: replica (adler32, size) → run dataset (+ buffer rule) → attach
-   dq-worker ×N ──► reconstruction (hits → leptons) → features → model score → flag
-   signoff-controller ──► auto_signed_off | pending_manual ──► Rucio: label + close dataset
-   trainer (Job) ──► model_vN.joblib + model_vN.json on a PVC
-   dashboard (FastAPI + Jinja) ──► runs, blocks, histograms vs reference, Rucio state, approve/reject
-
-[docker compose on the "kind" network]                                          rucio/
-   rucio-server + rucio-db + judge-evaluator + judge-cleaner + reaper
-   T0_DISK RSE = host dir mounted into the kind node and the reaper
-```
+![Components on the host, in the VM, in the kind cluster and in Docker Compose, and how data flows between them](docs/img/architecture.png)
 
 **Local mode** (no VM, no kind) runs the same services with `docker compose` and the emulator
 on the host. It is used for development, CI and the end-to-end test.
