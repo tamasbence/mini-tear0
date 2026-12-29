@@ -20,6 +20,15 @@ the hits, scores every block with an anomaly-detection model and signs runs off 
   at hit level in the emulator. The pipeline never sees the truth record of which fault was
   injected; that record is only used to evaluate it.
 
+## Data source and licence
+
+ATLAS collaboration (2025). *ATLAS ROOT ntuple format Run 2 2015+2016 proton-proton collision data
+beta release, 2to4lep skim.* CERN Open Data Portal.
+[DOI:10.7483/OPENDATA.ATLAS.ZXYW.FXJO](https://doi.org/10.7483/OPENDATA.ATLAS.ZXYW.FXJO)
+
+The data is released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). We acknowledge
+the ATLAS collaboration for providing it. Neither ATLAS nor CERN endorses this project.
+
 ## Architecture
 
 ```
